@@ -166,8 +166,12 @@ namespace Monetizr.SDK.UI
                     break;
             }
 
-            MonetizrMobileAnalytics.TrackEvent(currentMission, this, EventType.Impression);
-            impressionStarts = true;
+            // Html5WebView tracks its own impression in PrepareHtml5Panel, only once the content is shown.
+            if (id != PanelId.Html5WebView)
+            {
+                MonetizrMobileAnalytics.TrackEvent(currentMission, this, EventType.Impression);
+                impressionStarts = true;
+            }
 
             if (!string.IsNullOrEmpty(_webUrl))
             {

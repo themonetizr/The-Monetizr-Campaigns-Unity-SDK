@@ -66,8 +66,11 @@ public static class RewardCenterHTMLBuilder
             return null;
         }
 
+        // Write next to the template (so relative asset paths still resolve) instead of overwriting it:
+        // the extracted template stays cached, and overwriting it removes the placeholder for the next build.
+        string runtimeIndexPath = Path.Combine(Path.GetDirectoryName(htmlTemplateIndexPath), "index_runtime.html");
         html = html.Replace(placeholder, modelJson);
-        File.WriteAllText(htmlTemplateIndexPath, html);
-        return htmlTemplateIndexPath;
+        File.WriteAllText(runtimeIndexPath, html);
+        return runtimeIndexPath;
     }
 }
