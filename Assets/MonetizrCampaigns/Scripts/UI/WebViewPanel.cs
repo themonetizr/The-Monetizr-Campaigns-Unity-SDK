@@ -253,7 +253,7 @@ namespace Monetizr.SDK.UI
             _webView.Frame = frame;
         }
 
-        internal void PrepareRewardCenterPanel (Mission mission)
+        internal async void PrepareRewardCenterPanel (Mission mission)
         {
             ServerCampaign campaign = mission.campaign;
 
@@ -273,8 +273,26 @@ namespace Monetizr.SDK.UI
                 return;
             }
 
+            // Once a local (file://) page finishes loading, the Android web view plugin starts an OMID session with the
+            // OMSDK partner, and crashes the app if OMSDK was never initialized in this process. The video and fallback
+            // paths initialize it before loading their page; the Reward Center can be the first web view, so it must too.
+            if (!await OMSDKHelper.DownloadOMSDKServiceContent())
+            {
+                MonetizrLogger.PrintError("RewardCenter skipped: OMSDK could not be initialized.");
+                _OnSkipPress();
+                return;
+            }
+
+            // The panel may have been closed during the download.
+            if (_webView == null) return;
+
+            OMSDKHelper.InitializeOMSDK(MonetizrUtils.BuildFromRaw(campaign));
+            isOMSDKactive = true;
+
+            // PreparePanel only shows the web view when the URL is already set, which it is not after the await.
             _webUrl = "file://" + runtimeIndexPath;
             _webView.Load(_webUrl);
+            _webView.Show();
         }
 
         internal void PrepareSurveyPanel(Mission m)
