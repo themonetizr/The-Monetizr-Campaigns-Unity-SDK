@@ -66,7 +66,7 @@ namespace Monetizr.SDK
             MonetizrMobileAnalytics.isAdvertisingIDDefined = true;
             MonetizrMobileAnalytics.advertisingID = advertisingID;
             MonetizrMobileAnalytics.limitAdvertising = limitAdvertising;
-            MonetizrLogger.Print($"MonetizrManager SetAdvertisingIds: {MonetizrMobileAnalytics.advertisingID} {MonetizrMobileAnalytics.limitAdvertising}");
+            MonetizrLogger.Print($"Advertising ID: {MonetizrMobileAnalytics.DescribeAdvertisingId(advertisingID)}, limit ad tracking: {limitAdvertising}");
         }
 
         public static void SetGameCoinAsset (RewardType rewardType, Sprite defaultRewardIcon, string title, Func<ulong> GetCurrencyFunc, Action<ulong> AddCurrencyAction, ulong maxAmount)

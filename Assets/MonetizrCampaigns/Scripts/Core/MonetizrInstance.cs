@@ -71,7 +71,7 @@ namespace Monetizr.SDK.Core
 
         public void InitializeSDK (Action onRequestCompleteAction, Action<bool> soundSwitch, Action<bool> onUIVisible, MonetizrManager.UserDefinedEvent userEvent)
         {
-            MonetizrLogger.Print($"Initializing Monetizr SDK with: {NetworkingUtils.MaskKey(MonetizrSettings.apiKey)} // {MonetizrSettings.bundleID} // {MonetizrSettings.SDKVersion}");
+            MonetizrLogger.Print($"Initializing Monetizr SDK with: {NetworkingUtils.MaskKey(MonetizrSettings.apiKey)} // {MonetizrSettings.bundleID} // {MonetizrSettings.SDKVersion} // advertising ID: {MonetizrMobileAnalytics.DescribeAdvertisingId(MonetizrMobileAnalytics.advertisingID)}");
 
 #if UNITY_EDITOR
             serverClaimForCampaigns = false;

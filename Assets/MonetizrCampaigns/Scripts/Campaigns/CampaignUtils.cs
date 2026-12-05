@@ -78,12 +78,12 @@ namespace Monetizr.SDK.Campaigns
 
                         if (!isKeyFound)
                         {
-                            MonetizrLogger.Print($"Device {MonetizrMobileAnalytics.advertisingID} isn't allowed for campaign {e.id}");
+                            MonetizrLogger.Print($"This device's advertising ID ({MonetizrMobileAnalytics.DescribeAdvertisingId(MonetizrMobileAnalytics.advertisingID)}) isn't on the allowed list of campaign {e.id}: campaign skipped.");
                             return true;
                         }
                         else
                         {
-                            MonetizrLogger.Print($"Device {MonetizrMobileAnalytics.advertisingID} is OK for campaign {e.id}");
+                            MonetizrLogger.Print($"This device's advertising ID is on the allowed list of campaign {e.id}.");
                             return false;
                         }
                     }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Monetizr.SDK;
 using Monetizr.SDK.Campaigns;
 using Monetizr.SDK.Debug;
 using Monetizr.SDK.Missions;
@@ -91,6 +92,20 @@ namespace Monetizr.Tests
 
             StringAssert.Contains("https://127.0.0.1:1/track", AllLogs);
             StringAssert.DoesNotContain("ad-id-secret", AllLogs);
+        }
+
+        // The state is what a tester's screenshot needs: all zeros means the player did not allow tracking (ATT on iOS).
+        [TestCase("6f1c2d3e-4a5b-4c6d-8e7f-0123456789ab", "set")]
+        [TestCase("00000000-0000-0000-0000-000000000000", "all zeros")]
+        [TestCase("", "empty")]
+        [TestCase(null, "empty")]
+        public void AdvertisingId_IsLoggedAsItsStateOnly (string advertisingId, string state)
+        {
+            MonetizrManager.SetAdvertisingIds(advertisingId, true);
+
+            StringAssert.Contains($"Advertising ID: {state}", AllLogs);
+            StringAssert.Contains("limit ad tracking: True", AllLogs);
+            if (state == "set") StringAssert.DoesNotContain(advertisingId, AllLogs);
         }
     }
 }

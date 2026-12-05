@@ -57,8 +57,24 @@ namespace Monetizr.SDK.Analytics
 #endif
 #endif
             deviceSizeGroup = AnalyticsUtils.GetDeviceGroup();
-            MonetizrLogger.Print($"OS Version {osVersion} Ad id: {advertisingID} Limit ads: {limitAdvertising} Device group: {deviceSizeGroup}");
+            MonetizrLogger.Print($"OS Version {osVersion} Advertising ID: {DescribeAdvertisingId(advertisingID)}, limit ad tracking: {limitAdvertising} Device group: {deviceSizeGroup}");
             currentEndpointURL = defaultEndpointURL;
+        }
+
+        /// <summary>
+        /// The advertising ID's state for logs, never the ID itself (testers share screenshots of the log). All zeros is what
+        /// the game gets when the player did not allow tracking: on iOS, ATT denied or not answered yet.
+        /// </summary>
+        internal static string DescribeAdvertisingId (string id)
+        {
+            if (string.IsNullOrEmpty(id)) return "empty";
+
+            foreach (char c in id)
+            {
+                if (c != '0' && c != '-') return "set";
+            }
+
+            return "all zeros (tracking not allowed, or not asked yet)";
         }
 
         public static void SetProxyEndpoint (string proxyEndpoint)
