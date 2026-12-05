@@ -2,7 +2,9 @@ using Monetizr.SDK;
 using Monetizr.SDK.Core;
 using Monetizr.SDK.Utils;
 using NUnit.Framework;
+using System.Collections;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Monetizr.Tests
 {
@@ -135,8 +137,8 @@ namespace Monetizr.Tests
             Assert.IsFalse(instance.canTeaserBeVisible);
         }
 
-        [Test]
-        public void TeaserHelper_WithoutTheSdk_DoesNotThrow ()
+        [UnityTest]
+        public IEnumerator TeaserHelper_WithoutTheSdk_DoesNotThrow ()
         {
             // Games put TeaserHelper on their menu; it must not break the menu when the SDK did not start.
             GameObject menu = new GameObject("Menu (test)");
@@ -144,9 +146,59 @@ namespace Monetizr.Tests
             try
             {
                 Assert.DoesNotThrow(() => menu.AddComponent<TeaserHelper>());
+                yield return null;
+                yield return null;
                 Assert.IsTrue(MonetizrManager.isMainMenuVisible);
 
                 Assert.DoesNotThrow(() => menu.SetActive(false));
+                Assert.IsFalse(MonetizrManager.isMainMenuVisible);
+            }
+            finally
+            {
+                Object.DestroyImmediate(menu);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TeaserHelper_MenuClosedInTheFrameItOpened_IsNotReported ()
+        {
+            // Landslice's screen manager: the menu is enabled as the scene loads, disabled in the screen manager's Awake
+            // (same frame) and enabled again a frame later. The teaser showed, hid and showed again: two impressions.
+            GameObject menu = new GameObject("Menu (test)");
+
+            try
+            {
+                menu.AddComponent<TeaserHelper>();
+                Assert.IsFalse(MonetizrManager.isMainMenuVisible, "The menu counts as open from the next frame.");
+
+                menu.SetActive(false);
+                yield return null;
+                yield return null;
+                Assert.IsFalse(MonetizrManager.isMainMenuVisible, "A menu closed in the frame it opened never counts as open.");
+
+                menu.SetActive(true);
+                yield return null;
+                yield return null;
+                Assert.IsTrue(MonetizrManager.isMainMenuVisible);
+            }
+            finally
+            {
+                Object.DestroyImmediate(menu);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TeaserHelper_DisabledInTheFrameItWasEnabled_IsNotReported ()
+        {
+            // Unity keeps a disabled component's coroutines running: it stops them only when the object is deactivated.
+            GameObject menu = new GameObject("Menu (test)");
+
+            try
+            {
+                TeaserHelper helper = menu.AddComponent<TeaserHelper>();
+                helper.enabled = false;
+                yield return null;
+                yield return null;
                 Assert.IsFalse(MonetizrManager.isMainMenuVisible);
             }
             finally
