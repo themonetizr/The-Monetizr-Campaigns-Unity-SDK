@@ -1,5 +1,5 @@
 [![GitHub license](https://img.shields.io/badge/license-MIT-lightgrey.svg)]()
-![GitHub release](https://img.shields.io/badge/release-1.2.8-blue.svg)
+![GitHub release](https://img.shields.io/badge/release-1.1.9-blue.svg)
 
 # The Monetizr Campaigns SDK for Unity
 
