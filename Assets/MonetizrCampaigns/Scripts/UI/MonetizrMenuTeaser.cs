@@ -3,6 +3,7 @@ using Monetizr.SDK.Core;
 using Monetizr.SDK.Debug;
 using Monetizr.SDK.GIF;
 using Monetizr.SDK.Missions;
+using Monetizr.SDK.Utils;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
@@ -150,7 +151,7 @@ namespace Monetizr.SDK.UI
              {
                  float f = 0;
 
-                 if (!float.TryParse(s, out f))
+                 if (!MonetizrUtils.TryParseFloat(s, out f))
                      return;
 
                  values.Add(f);

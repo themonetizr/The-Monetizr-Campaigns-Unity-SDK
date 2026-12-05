@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Monetizr.SDK.Utils;
 
 namespace Monetizr.SDK.Missions
 {
@@ -49,7 +50,7 @@ namespace Monetizr.SDK.Missions
 
             Array.ForEach(svals, s =>
             {
-                if (!float.TryParse(s, out var f))
+                if (!MonetizrUtils.TryParseFloat(s, out var f))
                     return;
 
                 v.Add(f);
@@ -94,7 +95,7 @@ namespace Monetizr.SDK.Missions
                 return defaultParam;
             }
 
-            return float.TryParse(value.ToString(), out var result) ? result : defaultParam;
+            return MonetizrUtils.TryParseFloat(value.ToString(), out var result) ? result : defaultParam;
         }
 
     }

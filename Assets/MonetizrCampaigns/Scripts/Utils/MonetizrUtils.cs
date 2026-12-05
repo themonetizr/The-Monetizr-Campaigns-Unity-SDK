@@ -16,6 +16,14 @@ namespace Monetizr.SDK.Utils
 {
     public static class MonetizrUtils
     {
+        /// <summary>
+        /// Parses a number from the server, which always uses a dot as the decimal separator.
+        /// float.TryParse alone follows the device language: in pt-BR or de-DE "12.5" would become 125.
+        /// </summary>
+        internal static bool TryParseFloat (string s, out float value)
+        {
+            return float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        }
 
         public static int[] ConvertToIntArray(string s, char delimeter = '.')
         {

@@ -1,5 +1,6 @@
 ﻿using Monetizr.SDK.Core;
 using Monetizr.SDK.Rewards;
+using Monetizr.SDK.Utils;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -80,7 +81,7 @@ namespace Monetizr.SDK.Missions
         public float GetRewardAmount()
         {
             float reward = 0;
-            if (float.TryParse(percent_amount, out reward)) return Mathf.Clamp(reward, 0, 100);
+            if (MonetizrUtils.TryParseFloat(percent_amount, out reward)) return Mathf.Clamp(reward, 0, 100);
             return 0;
         }
 
