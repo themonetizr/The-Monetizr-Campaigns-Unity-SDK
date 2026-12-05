@@ -1,8 +1,10 @@
 using System.Collections.Generic;
+using System.Reflection;
 using Monetizr.SDK;
 using Monetizr.SDK.Analytics;
 using Monetizr.SDK.Core;
 using Monetizr.SDK.Debug;
+using Monetizr.SDK.Networking;
 using UnityEngine;
 
 namespace Monetizr.Tests
@@ -52,6 +54,13 @@ namespace Monetizr.Tests
             return instance;
         }
 
+        /// <summary>Gives a bare instance the HTTP client that request headers and URL macros read. It sends nothing by itself.</summary>
+        public static void AddConnectionsClient (MonetizrInstance instance, string apiKey = "test-api-key")
+        {
+            typeof(MonetizrInstance).GetProperty("ConnectionsClient", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(instance, new MonetizrHttpClient(apiKey));
+        }
+
         private static void DestroyMonetizrInstance ()
         {
             if (MonetizrInstance.Instance != null) Object.DestroyImmediate(MonetizrInstance.Instance.gameObject);
@@ -72,6 +81,8 @@ namespace Monetizr.Tests
             private bool isAdvertisingIDDefined;
             private string advertisingID;
             private bool limitAdvertising;
+            private bool isUsingEngagedUserAction;
+            private bool hasCompletedEngagedUserAction;
             private readonly Dictionary<string, string> playerPrefs = new Dictionary<string, string>();
 
             public static Snapshot Take ()
@@ -93,6 +104,8 @@ namespace Monetizr.Tests
                     isAdvertisingIDDefined = MonetizrMobileAnalytics.isAdvertisingIDDefined,
                     advertisingID = MonetizrMobileAnalytics.advertisingID,
                     limitAdvertising = MonetizrMobileAnalytics.limitAdvertising,
+                    isUsingEngagedUserAction = MonetizrManager.isUsingEngagedUserAction,
+                    hasCompletedEngagedUserAction = MonetizrManager.hasCompletedEngagedUserAction,
                 };
 
                 foreach (string key in PlayerPrefsKeys)
@@ -116,6 +129,8 @@ namespace Monetizr.Tests
                 MonetizrMobileAnalytics.isAdvertisingIDDefined = isAdvertisingIDDefined;
                 MonetizrMobileAnalytics.advertisingID = advertisingID;
                 MonetizrMobileAnalytics.limitAdvertising = limitAdvertising;
+                MonetizrManager.isUsingEngagedUserAction = isUsingEngagedUserAction;
+                MonetizrManager.hasCompletedEngagedUserAction = hasCompletedEngagedUserAction;
 
                 foreach (KeyValuePair<string, string> pref in playerPrefs)
                 {
