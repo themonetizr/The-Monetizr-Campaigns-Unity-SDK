@@ -6,7 +6,6 @@ using Monetizr.SDK.Missions;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Assertions;
 using EventType = Monetizr.SDK.Core.EventType;
 
 namespace Monetizr.SDK
@@ -170,19 +169,21 @@ namespace Monetizr.SDK
 
         public static void SetGameCoinMaximumReward (RewardType rewardType, ulong maxAmount)
         {
-            GameReward gameReward = MonetizrInstance.Instance.GetGameReward(rewardType);
+            if (!gameRewards.TryGetValue(rewardType, out GameReward gameReward) || gameReward == null) return;
 
-            if (gameReward != null)
+            gameReward.maximumAmount = maxAmount;
+
+            // Before Initialize there are no missions yet: they read the new maximum when they are created.
+            if (MonetizrInstance.Instance != null && MonetizrInstance.Instance.missionsManager != null)
             {
-                gameReward.maximumAmount = maxAmount;
-                Assert.IsNotNull(MonetizrInstance.Instance, "Monetizr SDK has not been initialized. Call MonetizrManager.Initalize first.");
                 MonetizrInstance.Instance.missionsManager.UpdateMissionsRewards(rewardType, gameReward);
             }
         }
 
+        /// <summary>The canvas the SDK draws its panels on, or null when the SDK is not initialized.</summary>
         public static Canvas GetMainCanvas ()
         {
-            Assert.IsNotNull(MonetizrInstance.Instance, "Monetizr SDK has not been initialized. Call MonetizrManager.Initalize first.");
+            if (MonetizrInstance.Instance == null || MonetizrInstance.Instance.uiController == null) return null;
             return MonetizrInstance.Instance.uiController.GetMainCanvas();
         }
 
