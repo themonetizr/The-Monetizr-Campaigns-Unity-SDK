@@ -31,17 +31,6 @@ namespace Monetizr.SDK.Utils
 
             string gdprConsent = !string.IsNullOrEmpty(MonetizrManager.s_consent) ? MonetizrManager.s_consent : PrebidConsentBridge.GetIabTcfConsentSafe();
             string usPrivacy = campaign.serverSettings.GetParam("us_privacy", PrebidConsentBridge.GetIabUsPrivacySafe());
-            string geoLat = "", geoLon = "";
-
-            try
-            {
-                if (Input.location.status == LocationServiceStatus.Running)
-                {
-                    geoLat = Input.location.lastData.latitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    geoLon = Input.location.lastData.longitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                }
-            }
-            catch { }
 
             switch (token)
             {
@@ -81,9 +70,11 @@ namespace Monetizr.SDK.Utils
                 case "US_PRIVACY_CONSENT":
                 case "IABUSPrivacy_String": return usPrivacy ?? "";
 
-                // GEO
-                case "GEO_LAT": return geoLat;
-                case "GEO_LON": return geoLon;
+                // GEO: always empty. Reading the device location would make Unity treat every game as a location app
+                // (iOS build fails without a Location Usage Description, Android declares the location permissions).
+                // The server already sends a location from the IP address in the ad request parameters (endpoint_params).
+                case "GEO_LAT":
+                case "GEO_LON": return "";
 
                 default:
                     string v = campaign.serverSettings.GetParam($"app.{token}", "");
