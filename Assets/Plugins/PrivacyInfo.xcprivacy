@@ -107,10 +107,5 @@
 			</array>
 		</dict>
 	</array>
-	<key>NSPrivacyTrackingDomains</key>
-	<array>
-		<string>mixpanel.com</string>
-		<string>themonetizr.com</string>
-	</array>
 </dict>
 </plist>
