@@ -36,6 +36,15 @@ namespace Monetizr.SDK.UI
             return mainCanvas;
         }
 
+        /// <summary>Removes the canvas and every panel on it.</summary>
+        internal void Destroy(bool immediately = false)
+        {
+            panels.Clear();
+            if (rootUIObject == null) return;
+            if (immediately) GameObject.DestroyImmediate(rootUIObject);
+            else GameObject.Destroy(rootUIObject);
+        }
+
         internal bool HasActivePanel(PanelId panel)
         {
             return panels.ContainsKey(panel);

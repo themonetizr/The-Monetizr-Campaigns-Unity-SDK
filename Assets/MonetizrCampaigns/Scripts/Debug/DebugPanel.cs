@@ -34,9 +34,18 @@ namespace Monetizr.SDK.Debug
             this._onComplete = onComplete;
             panelId = id;
 
-            keepLocalData.isOn = MonetizrInstance.Instance.keepLocalClaimData;
-            serverClaims.isOn = MonetizrInstance.Instance.serverClaimForCampaigns;
-            claimIfSkipped.isOn = MonetizrInstance.Instance.claimForSkippedCampaigns;
+            // Without the SDK (no API key on a clean install) the panel only offers the API key choice.
+            bool hasSdk = MonetizrInstance.Instance != null;
+            keepLocalData.interactable = hasSdk;
+            serverClaims.interactable = hasSdk;
+            claimIfSkipped.interactable = hasSdk;
+
+            if (hasSdk)
+            {
+                keepLocalData.isOn = MonetizrInstance.Instance.keepLocalClaimData;
+                serverClaims.isOn = MonetizrInstance.Instance.serverClaimForCampaigns;
+                claimIfSkipped.isOn = MonetizrInstance.Instance.claimForSkippedCampaigns;
+            }
 
             keepLocalData.onValueChanged.AddListener(OnToggleChanged);
             serverClaims.onValueChanged.AddListener(OnToggleChanged);
@@ -45,7 +54,7 @@ namespace Monetizr.SDK.Debug
             string debugAPIKey = PlayerPrefs.GetString("Debug_MonetizrAPIKey");
             if (!String.IsNullOrEmpty(debugAPIKey))
             {
-                bool campaignContainsKey = DebugSettings.campaignKeys.Contains(debugAPIKey);
+                bool campaignContainsKey = DebugSettings.campaignKeys != null && DebugSettings.campaignKeys.Contains(debugAPIKey);
                 isCampaignsList = campaignContainsKey;
                 campaignButton.interactable = campaignContainsKey;
                 developmentButton.interactable = !campaignContainsKey;
@@ -79,27 +88,34 @@ namespace Monetizr.SDK.Debug
         public void UpdateAPIKeyList ()
         {
             apiKeysList.ClearOptions();
-            List<string> keyList = new List<string>();
-            Dictionary<string, string> keyDictionary = new Dictionary<string, string>();
-
-            if (isCampaignsList)
-            {
-                keyList = DebugSettings.campaignKeys;
-                keyDictionary = DebugSettings.campaignKeyNames;
-            }
-            else
-            {
-                keyList = DebugSettings.devKeys;
-                keyDictionary = DebugSettings.devKeyNames;
-            }
+            Dictionary<string, string> keyDictionary = GetKeyNames();
 
             apiKeysList.AddOptions(new List<string>(keyDictionary.Values));
             List<string> k = new List<string>(keyDictionary.Values);
+            string currentKey = GetCurrentAPIKey();
             apiKeysList.value = k.FindIndex(0, (string v) =>
             {
-                if (!keyDictionary.ContainsKey(MonetizrInstance.Instance.GetCurrentAPIkey())) return false;
-                return v == keyDictionary[MonetizrInstance.Instance.GetCurrentAPIkey()];
+                if (currentKey == null || !keyDictionary.ContainsKey(currentKey)) return false;
+                return v == keyDictionary[currentKey];
             });
+        }
+
+        // The game fills DebugSettings; most games leave it empty.
+        private List<string> GetKeys ()
+        {
+            return (isCampaignsList ? DebugSettings.campaignKeys : DebugSettings.devKeys) ?? new List<string>();
+        }
+
+        private Dictionary<string, string> GetKeyNames ()
+        {
+            return (isCampaignsList ? DebugSettings.campaignKeyNames : DebugSettings.devKeyNames) ?? new Dictionary<string, string>();
+        }
+
+        private static string GetCurrentAPIKey ()
+        {
+            if (MonetizrInstance.Instance != null) return MonetizrInstance.Instance.GetCurrentAPIkey();
+            string debugAPIKey = PlayerPrefs.GetString("Debug_MonetizrAPIKey");
+            return !String.IsNullOrEmpty(debugAPIKey) ? debugAPIKey : MonetizrSettings.apiKey;
         }
 
         public void UpdateVersionText()
@@ -110,11 +126,12 @@ namespace Monetizr.SDK.Debug
              $"ADID: {MonetizrMobileAnalytics.advertisingID}\n" +
              $"UserId: {MonetizrMobileAnalytics.GetUserId()}\n" +
              $"Limit ad tracking: {MonetizrMobileAnalytics.limitAdvertising}\n" +
-             $"Active campaign: {MonetizrInstance.Instance.GetActiveCampaign()?.id}";
+             (MonetizrInstance.Instance != null ? $"Active campaign: {MonetizrInstance.Instance.GetActiveCampaign()?.id}" : "SDK not initialized: choose an API key");
         }
 
         public void OnToggleChanged(bool _)
         {
+            if (MonetizrInstance.Instance == null) return;
             MonetizrInstance.Instance.keepLocalClaimData = keepLocalData.isOn;
             MonetizrInstance.Instance.serverClaimForCampaigns = serverClaims.isOn;
             MonetizrInstance.Instance.claimForSkippedCampaigns = claimIfSkipped.isOn;
@@ -127,11 +144,13 @@ namespace Monetizr.SDK.Debug
 
         public void ResetLocalClaimData()
         {
+            if (MonetizrInstance.Instance == null) return;
             MonetizrInstance.Instance.CleanRewardsClaims();
         }
 
         public void ResetCampaigns()
         {
+            if (MonetizrInstance.Instance == null) return;
             MonetizrInstance.Instance.ResetCampaign();
         }
 
@@ -159,23 +178,15 @@ namespace Monetizr.SDK.Debug
 
         internal override void FinalizePanel (PanelId id)
         {
-            List<string> keyList = new List<string>();
-            Dictionary<string, string> keyDictionary = new Dictionary<string, string>();
+            List<string> keyList = GetKeys();
+            Dictionary<string, string> keyDictionary = GetKeyNames();
 
-            if (isCampaignsList)
-            {
-                keyList = DebugSettings.campaignKeys;
-                keyDictionary = DebugSettings.campaignKeyNames;
-            }
-            else
-            {
-                keyList = DebugSettings.devKeys;
-                keyDictionary = DebugSettings.devKeyNames;
-            }
+            // No key list (the game did not fill DebugSettings): nothing to apply.
+            if (apiKeysList.value < 0 || apiKeysList.value >= keyList.Count) return;
 
             string apiKey = keyList[apiKeysList.value];
+            if (!keyDictionary.TryGetValue(apiKey, out string bundleId)) bundleId = "";
             PlayerPrefs.SetString("Debug_MonetizrAPIKey", apiKey);
-            string bundleId = keyDictionary[apiKey];
 
             if (bundleId.Contains("."))
             {
@@ -189,7 +200,8 @@ namespace Monetizr.SDK.Debug
             PlayerPrefs.SetString("Debug_MonetizrBundleID", MonetizrManager.bundleId);
             PlayerPrefs.Save();
 
-            MonetizrInstance.Instance.ChangeAPIKey(apiKey);
+            // Without the SDK, MonetizrManager runs Initialize again once this panel has closed.
+            if (MonetizrInstance.Instance != null) MonetizrInstance.Instance.ChangeAPIKey(apiKey);
         }
 
     }

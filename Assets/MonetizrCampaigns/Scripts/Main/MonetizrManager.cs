@@ -3,6 +3,7 @@ using Monetizr.SDK.Campaigns;
 using Monetizr.SDK.Core;
 using Monetizr.SDK.Debug;
 using Monetizr.SDK.Missions;
+using Monetizr.SDK.UI;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -32,6 +33,13 @@ namespace Monetizr.SDK
         internal static Vector2? teaserPosition;
         internal static Transform teaserRoot;
         internal static bool isMainMenuVisible = false;
+
+        // The last Initialize call, so it can run again once the debug panel provides a missing API key.
+        internal static Action pendingInitialize = null;
+
+        // The debug panel opened without the SDK draws on its own canvas, removed when the panel closes.
+        private static UIController setupUI = null;
+        private static int setupDebugAttempt = 0;
 
         /// <summary>The bundle ID the SDK reports: the game's <see cref="bundleId"/> override if set, else the one loaded with the API key.</summary>
         internal static string GetBundleId ()
@@ -82,6 +90,8 @@ namespace Monetizr.SDK
                 MonetizrLogger.PrintError("MonetizrManager has already been initialized.");
                 return;
             }
+
+            pendingInitialize = () => Initialize(onRequestComplete, soundSwitch, onUIVisible, userEvent);
 
             if (!IsInitializationSetupComplete())
             {
@@ -232,17 +242,46 @@ namespace Monetizr.SDK
 
         /// <summary>
         /// Opens the debug panel (API key selection, local data reset). On a device it opens on every 10th call,
-        /// so it can sit behind a hidden button.
+        /// so it can sit behind a hidden button. Without the SDK (no API key yet) it only offers the key choice,
+        /// and closing it runs Initialize again with the chosen key.
         /// </summary>
         public static void ShowDebug ()
         {
-            if (MonetizrInstance.Instance == null)
+            if (MonetizrInstance.Instance != null)
             {
-                MonetizrLogger.PrintWarning("ShowDebug skipped - Monetizr SDK has not been initialized.");
+                MonetizrInstance.Instance.ShowDebug();
                 return;
             }
 
-            MonetizrInstance.Instance.ShowDebug();
+            setupDebugAttempt++;
+#if !UNITY_EDITOR
+            if (setupDebugAttempt < 10) return;
+#endif
+            setupDebugAttempt = 0;
+            if (setupUI != null) return;
+
+            MonetizrLogger.Print("Opening the debug panel without the SDK.");
+            setupUI = new UIController();
+            setupUI.ShowPanelFromPrefab("MonetizrDebugPanel", PanelId.DebugPanel, (bool _) =>
+            {
+                CloseSetupUI();
+                RetryInitialize();
+            });
+        }
+
+        internal static void CloseSetupUI (bool immediately = false)
+        {
+            if (setupUI == null) return;
+            setupUI.Destroy(immediately);
+            setupUI = null;
+        }
+
+        /// <summary>Runs the last <see cref="Initialize"/> call again, if the SDK is still not running.</summary>
+        internal static void RetryInitialize ()
+        {
+            if (MonetizrInstance.Instance != null || pendingInitialize == null) return;
+            MonetizrLogger.Print("Retrying Initialize.");
+            pendingInitialize();
         }
 
         public static void SetGameCoinMaximumReward (RewardType rewardType, ulong maxAmount)

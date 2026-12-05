@@ -32,6 +32,7 @@ namespace Monetizr.Tests
 
         public static void End ()
         {
+            MonetizrManager.CloseSetupUI(true);
             DestroyMonetizrInstance();
             snapshot?.Restore();
             snapshot = null;
@@ -85,6 +86,9 @@ namespace Monetizr.Tests
             private bool isUsingEngagedUserAction;
             private bool hasCompletedEngagedUserAction;
             private bool isMainMenuVisible;
+            private System.Action pendingInitialize;
+            private List<string> campaignKeys, devKeys;
+            private Dictionary<string, string> campaignKeyNames, devKeyNames;
             private readonly Dictionary<string, string> playerPrefs = new Dictionary<string, string>();
 
             public static Snapshot Take ()
@@ -109,6 +113,11 @@ namespace Monetizr.Tests
                     isUsingEngagedUserAction = MonetizrManager.isUsingEngagedUserAction,
                     hasCompletedEngagedUserAction = MonetizrManager.hasCompletedEngagedUserAction,
                     isMainMenuVisible = MonetizrManager.isMainMenuVisible,
+                    pendingInitialize = MonetizrManager.pendingInitialize,
+                    campaignKeys = DebugSettings.campaignKeys,
+                    campaignKeyNames = DebugSettings.campaignKeyNames,
+                    devKeys = DebugSettings.devKeys,
+                    devKeyNames = DebugSettings.devKeyNames,
                 };
 
                 foreach (string key in PlayerPrefsKeys)
@@ -135,6 +144,11 @@ namespace Monetizr.Tests
                 MonetizrManager.isUsingEngagedUserAction = isUsingEngagedUserAction;
                 MonetizrManager.hasCompletedEngagedUserAction = hasCompletedEngagedUserAction;
                 MonetizrManager.isMainMenuVisible = isMainMenuVisible;
+                MonetizrManager.pendingInitialize = pendingInitialize;
+                DebugSettings.campaignKeys = campaignKeys;
+                DebugSettings.campaignKeyNames = campaignKeyNames;
+                DebugSettings.devKeys = devKeys;
+                DebugSettings.devKeyNames = devKeyNames;
 
                 foreach (KeyValuePair<string, string> pref in playerPrefs)
                 {
