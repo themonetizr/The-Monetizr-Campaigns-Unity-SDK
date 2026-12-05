@@ -88,6 +88,9 @@ namespace Monetizr.SDK.Networking
                 return null;
             }
 
+            // The base URL often carries its own query, with SSP macros such as [IFA] or [LMT].
+            baseUrl = MacroUtils.ExpandBracketMacrosInUrl(baseUrl, campaign);
+
             Dictionary<string, string> queryParams = new Dictionary<string, string>();
             string rawParams = settings.GetParam("endpoint_params", "");
             if (!string.IsNullOrEmpty(rawParams))
@@ -110,7 +113,8 @@ namespace Monetizr.SDK.Networking
             Dictionary<string, string> resolvedParams = new Dictionary<string, string>();
             foreach (KeyValuePair<string, string> kv in queryParams)
             {
-                resolvedParams[kv.Key] = MacroUtils.ExpandMacrosInText(kv.Value, campaign);
+                // The server may send values already URL-encoded ("LandSlice%20%28Monetizr%29"). Decode them, since every value is encoded once below.
+                resolvedParams[kv.Key] = MacroUtils.ExpandMacrosInText(Uri.UnescapeDataString(kv.Value ?? ""), campaign);
             }
 
             void Ensure(string key, string value)
@@ -145,7 +149,8 @@ namespace Monetizr.SDK.Networking
                 builder.Append(Uri.EscapeDataString(kv.Value ?? ""));
             }
 
-            string finalUrl = baseUrl + "?" + builder.ToString();
+            string separator = !baseUrl.Contains("?") ? "?" : baseUrl.EndsWith("?") || baseUrl.EndsWith("&") ? "" : "&";
+            string finalUrl = baseUrl + separator + builder.ToString();
             MonetizrLogger.Print($"Endpoint - Built URL: {finalUrl}");
             return finalUrl;
         }

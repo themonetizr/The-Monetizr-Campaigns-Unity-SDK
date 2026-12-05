@@ -12,6 +12,9 @@ namespace Monetizr.SDK.Utils
     {
         private static readonly Regex MacroRx = new Regex(@"(?:\$\{([A-Z0-9_\.]+)\}|\{([A-Z0-9_\.]+)\}|%%([A-Z0-9_\.]+)%%)", RegexOptions.Compiled);
 
+        // [IFA]-style macros, as SSPs write them in endpoint URLs. Must start with a letter, so "[1]" and IPv6 hosts are left alone.
+        private static readonly Regex BracketMacroRx = new Regex(@"\[([A-Z][A-Z0-9_]*)\]", RegexOptions.Compiled);
+
         internal static string ResolveToken (string token, ServerCampaign campaign)
         {
             if (campaign == null) campaign = new ServerCampaign("", "", new SettingsDictionary<string, string>());
@@ -67,12 +70,14 @@ namespace Monetizr.SDK.Utils
                 case "ANDROID_DEVICE_ID":
                 case "IDFA":
                 case "iOS_DEVICE_ID": return MonetizrMobileAnalytics.advertisingID ?? "";
+                case "IFA_TYPE": return GetIfaType();
                 case "LMT":
                 case "LAT": return MonetizrMobileAnalytics.limitAdvertising ? "1" : "0";
                 case "DNT": return "0";
                 case "COPPA": return MonetizrManager.s_coppa ? "1" : "0";
                 case "GDPR": return MonetizrManager.s_gdpr ? "1" : "0";
-                case "GDPR_CONSENT": return gdprConsent ?? "";
+                case "GDPR_CONSENT":
+                case "CONSENT": return gdprConsent ?? "";
                 case "US_PRIVACY_CONSENT":
                 case "IABUSPrivacy_String": return usPrivacy ?? "";
 
@@ -97,6 +102,29 @@ namespace Monetizr.SDK.Utils
                 string resolved = ResolveToken(token, campaign) ?? "";
                 return urlEncode ? Uri.EscapeDataString(resolved) : resolved;
             });
+        }
+
+        /// <summary>
+        /// Replaces [MACRO]s in a URL with URL-encoded values. Unknown macros take the server setting "app.MACRO", or become empty:
+        /// a literal "[ISP]" sent to an SSP is never a valid value.
+        /// </summary>
+        internal static string ExpandBracketMacrosInUrl (string url, ServerCampaign campaign)
+        {
+            if (string.IsNullOrEmpty(url)) return url;
+
+            return BracketMacroRx.Replace(url, m => Uri.EscapeDataString(ResolveToken(m.Groups[1].Value, campaign) ?? ""));
+        }
+
+        private static string GetIfaType ()
+        {
+            if (string.IsNullOrEmpty(MonetizrMobileAnalytics.advertisingID)) return "";
+
+            switch (Application.platform)
+            {
+                case RuntimePlatform.Android: return "aaid";
+                case RuntimePlatform.IPhonePlayer: return "idfa";
+                default: return "";
+            }
         }
 
         private static string GetDeviceMake ()
