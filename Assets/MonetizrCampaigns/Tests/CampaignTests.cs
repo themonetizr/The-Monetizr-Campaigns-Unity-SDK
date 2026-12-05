@@ -1,68 +1,146 @@
-using System.Threading.Tasks;
+using System.Collections.Generic;
 using Monetizr.SDK.Campaigns;
 using Monetizr.SDK.Core;
 using Monetizr.SDK.Missions;
+using Monetizr.SDK.Utils;
 using NUnit.Framework;
-using UnityEngine;
 
 namespace Monetizr.Tests
 {
+    /// <summary>
+    /// ServerCampaign assets and settings, and the campaign filters that run after the campaign list is downloaded.
+    /// </summary>
     [TestFixture]
     public class CampaignTests
     {
-        private ServerCampaign _campaign;
-        private Asset _testAsset;
-
         [SetUp]
-        public void SetUp()
+        public void SetUp ()
         {
-            _campaign = new ServerCampaign();
-            _testAsset = new Asset { type = "icon", url = "https://example.com/image.png", title = "Test Asset" };
-            _campaign.assets.Add(_testAsset);
+            TestManager.Begin();
         }
 
-        /*
-        [Test, Order(1)]
-        public void HasAssetInList_ReturnsTrue_WhenAssetIsPresent()
+        [TearDown]
+        public void TearDown ()
         {
-            Assert.IsTrue(_campaign.HasAssetInList("icon"));
+            TestManager.End();
         }
 
-        [Test, Order(2)]
-        public void HasAssetInList_ReturnsFalse_WhenAssetIsNotPresent()
+        [Test]
+        public void TryGetAssetInList_FindsAPresentAsset ()
         {
-            Assert.IsFalse(_campaign.HasAssetInList("non_existent_asset"));
-        }
-        */
+            ServerCampaign campaign = TestUtils.CreateCampaign("c1", "icon", "banner");
 
-        [Test, Order(3)]
-        public void TryGetAssetInList_ReturnsTrue_AndAssignsAsset_WhenAssetIsPresent()
-        {
-            Asset asset;
-            var result = _campaign.TryGetAssetInList("icon", out asset);
-
-            Assert.IsTrue(result);
-            Assert.AreEqual(_testAsset, asset);
+            Assert.IsTrue(campaign.TryGetAssetInList("icon", out Asset asset));
+            Assert.AreSame(campaign.assets[0], asset);
         }
 
-        [Test, Order(4)]
-        public void TryGetAssetInList_ReturnsFalse_WhenAssetIsNotPresent()
+        [Test]
+        public void TryGetAssetInList_ReturnsFalseForAMissingAsset ()
         {
-            Asset asset;
-            var result = _campaign.TryGetAssetInList("non_existent_asset", out asset);
+            ServerCampaign campaign = TestUtils.CreateCampaign("c1", "icon");
 
-            Assert.IsFalse(result);
+            Assert.IsFalse(campaign.TryGetAssetInList("non_existent_asset", out Asset asset));
             Assert.IsNull(asset);
         }
 
-        /*
-        [Test, Order(5)]
-        public void RemoveAssetsByTypeFromList_RemovesAssetCorrectly()
+        [Test]
+        public void TryGetAssetInList_WithSeveralTypes_ReturnsTheFirstTypeFound ()
         {
-            _campaign.RemoveAssetsByTypeFromList("icon");
-            Assert.IsFalse(_campaign.HasAssetInList("icon"));
-        }
-        */
+            ServerCampaign campaign = TestUtils.CreateCampaign("c1", "banner", "icon");
 
+            Assert.IsTrue(campaign.TryGetAssetInList(new List<string> { "missing", "icon", "banner" }, out Asset asset));
+            Assert.AreEqual("icon", asset.type);
+            Assert.IsFalse(campaign.TryGetAssetInList(new List<string> { "missing" }, out asset));
+        }
+
+        [Test]
+        public void RemoveAssetsByTypeFromList_RemovesEveryAssetOfThatType ()
+        {
+            ServerCampaign campaign = TestUtils.CreateCampaign("c1", "icon", "icon", "banner");
+
+            campaign.RemoveAssetsByTypeFromList("icon");
+
+            Assert.IsFalse(campaign.TryGetAssetInList("icon", out _));
+            Assert.AreEqual(1, campaign.assets.Count);
+        }
+
+        [Test]
+        public void FilterInvalidCampaigns_RemovesCampaignsWithoutAssets ()
+        {
+            List<ServerCampaign> campaigns = new List<ServerCampaign>
+            {
+                TestUtils.CreateCampaign("no-assets"),
+                TestUtils.CreateCampaign("with-assets", "icon"),
+            };
+
+            List<ServerCampaign> result = CampaignUtils.FilterInvalidCampaigns(campaigns);
+
+            Assert.AreEqual(1, result.Count);
+            Assert.AreEqual("with-assets", result[0].id);
+        }
+
+        [Test]
+        public void FilterInvalidCampaigns_RemovesCampaignsThatNeedANewerSDK ()
+        {
+            int[] current = MonetizrUtils.ConvertToIntArray(MonetizrSettings.SDKVersion);
+            string newer = $"{current[0] + 1}.0.0";
+            string older = "0.0.1";
+
+            List<ServerCampaign> campaigns = new List<ServerCampaign>
+            {
+                TestUtils.CreateCampaignWithSettings("needs-newer", ("min_sdk_version", newer)),
+                TestUtils.CreateCampaignWithSettings("needs-older", ("min_sdk_version", older)),
+                TestUtils.CreateCampaignWithSettings("needs-current", ("min_sdk_version", MonetizrSettings.SDKVersion)),
+                TestUtils.CreateCampaignWithSettings("no-requirement"),
+            };
+
+            List<ServerCampaign> result = CampaignUtils.FilterInvalidCampaigns(campaigns);
+
+            CollectionAssert.AreEquivalent(new[] { "needs-older", "needs-current", "no-requirement" }, result.ConvertAll(c => c.id));
+        }
+
+        [TestCase("{\"is_fallback_campaign\": \"true\"}", CampaignType.Fallback)]
+        [TestCase("{\"is_fallback_campaign\": true}", CampaignType.Fallback)]
+        [TestCase("{\"campaign.isFallback\": \"true\"}", CampaignType.Fallback)]
+        [TestCase("{\"is_fallback_campaign\": \"false\"}", CampaignType.MonetizrBackend)]
+        [TestCase("{\"bg_color\": \"#FFFFFF\"}", CampaignType.MonetizrBackend)]
+        [TestCase("", CampaignType.MonetizrBackend)]
+        public void SetupCampaignType_ReadsTheFallbackFlagFromContent (string content, CampaignType expected)
+        {
+            ServerCampaign campaign = new ServerCampaign { id = "c1", content = content };
+
+            CampaignUtils.SetupCampaignType(campaign);
+
+            Assert.AreEqual(expected, campaign.campaignType);
+        }
+
+        [Test]
+        public void ParseContentStringIntoSettingsDictionary_ResolvesVariableReferences ()
+        {
+            ServerCampaign campaign = new ServerCampaign
+            {
+                id = "c1",
+                content = "{\"bg_color2\": \"#F9B703\", \"RewardCenter.bg_color\": \"%bg_color2%\", \"amount_of_teasers\": \"100\"}",
+            };
+
+            campaign.ParseContentStringIntoSettingsDictionary();
+
+            Assert.AreEqual("#F9B703", campaign.serverSettings.GetParam("RewardCenter.bg_color"));
+            Assert.AreEqual(100, campaign.serverSettings.GetIntParam("amount_of_teasers"));
+        }
+
+        [TestCase("true", true)]
+        [TestCase("True", true)]
+        [TestCase("false", false)]
+        [TestCase("yes", false)]
+        [TestCase(null, false)]
+        public void IsCampaignHTML_ReadsIsCampaignHtml (string value, bool expected)
+        {
+            ServerCampaign campaign = value == null
+                ? TestUtils.CreateCampaignWithSettings("c1")
+                : TestUtils.CreateCampaignWithSettings("c1", ("is_campaign_html", value));
+
+            Assert.AreEqual(expected, CampaignUtils.IsCampaignHTML(new Mission { campaign = campaign }));
+        }
     }
 }

@@ -1,96 +1,51 @@
-using Monetizr.SDK.Missions;
-using Monetizr.SDK.Utils;
+using Monetizr.SDK.Networking;
 using NUnit.Framework;
-using System.Collections;
-using System.Diagnostics;
-using System.Threading.Tasks;
-using UnityEditor.PackageManager.Requests;
-using UnityEngine.Networking;
-using UnityEngine.TestTools;
 
 namespace Monetizr.Tests
 {
+    /// <summary>
+    /// Networking helpers that need no server. The tests never call the Monetizr API: that needs a real API key,
+    /// and the SDK repository is public.
+    /// </summary>
     public class NetworkingTests
     {
-        private string baseApiUrl = "https://api.themonetizr.com";
-        private string campaignsAPIurl = "https://api.themonetizr.com/api/campaigns";
-        private string settingsAPIurl = "https://api.themonetizr.com/settings";
-
-        private string testBaseAPIurl = "https://api-test.themonetizr.com";
-        private string testCampaignsAPIurl = "https://api-test.themonetizr.com/api/campaigns";
-        private string testSettingsAPIurl = "https://api-test.themonetizr.com/settings";
-
         [SetUp]
-        public void Setup ()
+        public void SetUp ()
         {
-            TestManager.Setup();
+            TestManager.Begin();
         }
 
-        [UnityTest, Order(1)]
-        public IEnumerator SimpleAPICall ()
+        [TearDown]
+        public void TearDown ()
         {
-            UnityWebRequest request = UnityWebRequest.Get("https://official-joke-api.appspot.com/random_joke");
-            yield return request.SendWebRequest();
-
-            if (request.result == UnityWebRequest.Result.Success)
-            {
-                string responseText = request.downloadHandler.text;
-                Assert.NotNull(responseText);
-            }
-            else
-            {
-                Assert.Fail();
-            }
+            TestManager.End();
         }
 
-        [UnityTest, Order(2)]
-        public IEnumerator SimpleMonetizrAPICall ()
+        [TestCase("https://example.com/landing", true)]
+        [TestCase("http://brand.com", true)]
+        [TestCase("https://cdn.monetizr.com/video.html", false)]
+        [TestCase("https://mntzr.io/x", false)]
+        [TestCase("file:///storage/index.html", false)]
+        [TestCase("about:blank", false)]
+        [TestCase("data:text/html,hi", false)]
+        [TestCase("uniwebview://close", false)]
+        [TestCase("", false)]
+        [TestCase(null, false)]
+        public void IsExternalURL_TreatsLocalAndMonetizrPagesAsInternal (string url, bool expected)
         {
-            UnityWebRequest request = UnityWebRequest.Get(baseApiUrl);
-            yield return request.SendWebRequest();
-
-            if (request.result == UnityWebRequest.Result.Success)
-            {
-                string responseText = request.downloadHandler.text;
-                Assert.NotNull(responseText);
-            }
-            else
-            {
-                Assert.Fail();
-            }
+            Assert.AreEqual(expected, NetworkingUtils.IsExternalURL(url));
         }
 
-        [UnityTest, Order(3)]
-        public IEnumerator MonetizrSettingsAPICall ()
+        [Test]
+        public void GetInternetConnectionType_ReturnsAKnownHeaderValue ()
         {
-            UnityWebRequest request = TestUtils.GetUnityWebRequest(settingsAPIurl);
-            yield return request.SendWebRequest();
-
-            if (request.result != UnityWebRequest.Result.Success)
-            {
-                Assert.Fail(request.downloadHandler.text);
-            }
-
-            Assert.IsTrue(request.downloadHandler.text.Contains("bg_color"));
-            SettingsDictionary<string, string> settingsDictionary = new SettingsDictionary<string, string>(MonetizrUtils.ParseContentString(request.downloadHandler.text));
-            Assert.IsNotNull(settingsDictionary);
+            CollectionAssert.Contains(new[] { "no_connection", "mobile", "lan", "unknown" }, NetworkingUtils.GetInternetConnectionType());
         }
 
-        [UnityTest, Order(4)]
-        public IEnumerator MonetizrCampaignAPICall ()
+        [Test]
+        public void BuildEndpointURL_WithoutBaseUrl_ReturnsNull ()
         {
-            UnityWebRequest request = TestUtils.GetUnityWebRequest(campaignsAPIurl);
-            yield return request.SendWebRequest();
-
-            if (request.result == UnityWebRequest.Result.Success)
-            {
-                Assert.NotNull(request.downloadHandler.text);
-            }
-            else
-            {
-                Assert.Fail(request.downloadHandler.text);
-            }
+            Assert.IsNull(NetworkingUtils.BuildEndpointURL(TestUtils.CreateCampaignWithSettings("c1")));
         }
-
     }
 }

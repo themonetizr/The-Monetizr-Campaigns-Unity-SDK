@@ -1,29 +1,130 @@
+using System.Collections.Generic;
 using Monetizr.SDK;
+using Monetizr.SDK.Analytics;
 using Monetizr.SDK.Core;
-using Monetizr.SDK.Utils;
+using Monetizr.SDK.Debug;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
-namespace Monetizr.Tests 
+namespace Monetizr.Tests
 {
-    public static class TestManager
+    /// <summary>
+    /// Saves the SDK's static state, and the PlayerPrefs the SDK reads, before a test and restores them after it.
+    /// Tests never need a real API key and never overwrite the keys of the project that runs them.
+    /// Call <see cref="Begin"/> in [SetUp] and <see cref="End"/> in [TearDown].
+    /// </summary>
+    internal static class TestManager
     {
-        public static float sdkInitializationDelay = 2f;
+        private static readonly string[] PlayerPrefsKeys = { "Debug_MonetizrAPIKey", "Debug_MonetizrBundleID" };
 
-        public static void Setup ()
+        private static Snapshot snapshot;
+
+        public static void Begin ()
         {
-            GameObject camera = new GameObject("Default Camera", typeof(Camera));
-            SceneManager.MoveGameObjectToScene(camera, SceneManager.GetActiveScene());
-            camera.transform.SetAsFirstSibling();
-            PlayerPrefs.SetString("campaigns", "");
-            PlayerPrefs.SetString("missions", "");
-            Sprite mockImage = TestUtils.CreateMockSprite();
-            Time.timeScale = 5;
-            MonetizrSettingsMenu.LoadTestSettings();
-            MonetizrManager.SetAdvertisingIds("", false);
-            MonetizrManager.SetGameCoinAsset(RewardType.Coins, mockImage, "Coins", () => { return 0; }, (ulong reward) => { }, 100);
-            MonetizrManager.SetTeaserPosition(MobileUtils.IsInLandscapeMode() ? new Vector2(700, 300) : new Vector2(-230, -765));
-            //MonetizrManager.InitializeForTests(() => { }, null, null);
+            snapshot = Snapshot.Take();
+            MonetizrLogger.isEnabled = false;
+            MonetizrManager.gameRewards = new Dictionary<RewardType, GameReward>();
+            MonetizrManager.teaserPosition = null;
+            MonetizrManager.teaserRoot = null;
+        }
+
+        public static void End ()
+        {
+            DestroyMonetizrInstance();
+            snapshot?.Restore();
+            snapshot = null;
+        }
+
+        /// <summary>Makes <see cref="MonetizrManager.Initialize"/> see no API key or bundle ID, from any source.</summary>
+        public static void ClearAllSdkKeys ()
+        {
+            MonetizrSettingsMenu.LoadSettings();
+            MonetizrSettings.apiKey = "";
+            MonetizrSettings.bundleID = "";
+            foreach (string key in PlayerPrefsKeys) PlayerPrefs.DeleteKey(key);
+        }
+
+        /// <summary>A bare MonetizrInstance with only the managers a test needs. Nothing is requested from the network.</summary>
+        public static MonetizrInstance CreateBareMonetizrInstance ()
+        {
+            GameObject monetizrObject = new GameObject("MonetizrInstance (Test)");
+            MonetizrInstance instance = monetizrObject.AddComponent<MonetizrInstance>();
+            instance.missionsManager = new SDK.Missions.MissionsManager();
+            return instance;
+        }
+
+        private static void DestroyMonetizrInstance ()
+        {
+            if (MonetizrInstance.Instance != null) Object.DestroyImmediate(MonetizrInstance.Instance.gameObject);
+            MonetizrInstance.Instance = null;
+        }
+
+        private sealed class Snapshot
+        {
+            private string apiKey;
+            private string bundleID;
+            private string managerBundleId;
+            private bool isLoggerEnabled;
+            private Dictionary<RewardType, GameReward> gameRewards;
+            private Vector2? teaserPosition;
+            private Transform teaserRoot;
+            private bool coppa, gdpr, usPrivacy, uoo;
+            private string consent;
+            private bool isAdvertisingIDDefined;
+            private string advertisingID;
+            private bool limitAdvertising;
+            private readonly Dictionary<string, string> playerPrefs = new Dictionary<string, string>();
+
+            public static Snapshot Take ()
+            {
+                Snapshot s = new Snapshot
+                {
+                    apiKey = MonetizrSettings.apiKey,
+                    bundleID = MonetizrSettings.bundleID,
+                    managerBundleId = MonetizrManager.bundleId,
+                    isLoggerEnabled = MonetizrLogger.isEnabled,
+                    gameRewards = MonetizrManager.gameRewards,
+                    teaserPosition = MonetizrManager.teaserPosition,
+                    teaserRoot = MonetizrManager.teaserRoot,
+                    coppa = MonetizrManager.s_coppa,
+                    gdpr = MonetizrManager.s_gdpr,
+                    usPrivacy = MonetizrManager.s_us_privacy,
+                    uoo = MonetizrManager.s_uoo,
+                    consent = MonetizrManager.s_consent,
+                    isAdvertisingIDDefined = MonetizrMobileAnalytics.isAdvertisingIDDefined,
+                    advertisingID = MonetizrMobileAnalytics.advertisingID,
+                    limitAdvertising = MonetizrMobileAnalytics.limitAdvertising,
+                };
+
+                foreach (string key in PlayerPrefsKeys)
+                {
+                    s.playerPrefs[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetString(key) : null;
+                }
+
+                return s;
+            }
+
+            public void Restore ()
+            {
+                MonetizrSettings.apiKey = apiKey;
+                MonetizrSettings.bundleID = bundleID;
+                MonetizrManager.bundleId = managerBundleId;
+                MonetizrLogger.isEnabled = isLoggerEnabled;
+                MonetizrManager.gameRewards = gameRewards;
+                MonetizrManager.teaserPosition = teaserPosition;
+                MonetizrManager.teaserRoot = teaserRoot;
+                MonetizrManager.SetUserConsentParameters(coppa, gdpr, usPrivacy, uoo, consent);
+                MonetizrMobileAnalytics.isAdvertisingIDDefined = isAdvertisingIDDefined;
+                MonetizrMobileAnalytics.advertisingID = advertisingID;
+                MonetizrMobileAnalytics.limitAdvertising = limitAdvertising;
+
+                foreach (KeyValuePair<string, string> pref in playerPrefs)
+                {
+                    if (pref.Value == null) PlayerPrefs.DeleteKey(pref.Key);
+                    else PlayerPrefs.SetString(pref.Key, pref.Value);
+                }
+
+                PlayerPrefs.Save();
+            }
         }
     }
 }
