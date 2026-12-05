@@ -426,6 +426,10 @@ namespace Monetizr.SDK.UI
 
         public void AddNewUIMissions()
         {
+            // A mission started here can end after this Reward Center is gone (an endcard that starts by itself after the
+            // video), and its update still lands here.
+            if (this == null) return;
+
             if (MonetizrManager.closeRewardCenterAfterEveryMission)
             {
                 OnButtonPress();

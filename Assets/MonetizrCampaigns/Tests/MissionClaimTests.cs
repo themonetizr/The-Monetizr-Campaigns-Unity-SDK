@@ -3,7 +3,9 @@ using Monetizr.SDK;
 using Monetizr.SDK.Campaigns;
 using Monetizr.SDK.Core;
 using Monetizr.SDK.Missions;
+using Monetizr.SDK.UI;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Monetizr.Tests
 {
@@ -144,6 +146,29 @@ namespace Monetizr.Tests
 
             Assert.AreEqual(Reward, paid, "The second claim paid again.");
             Assert.AreEqual(1, completed, "The flow that started the mission must still go on.");
+        }
+
+        [Test]
+        public void RewardCenter_ClosedBeforeTheMissionEnds_IgnoresTheUpdate ()
+        {
+            // A mission started from the Reward Center can end after the Reward Center is gone (an endcard that starts by
+            // itself after the video): OnCongratsShowed still calls the Reward Center's update.
+            GameObject panelObject = new GameObject("Reward Center (Test)");
+            panelObject.AddComponent<Animator>();
+            panelObject.AddComponent<CanvasGroup>();
+            RewardCenterPanel panel = panelObject.AddComponent<RewardCenterPanel>();
+            Object.DestroyImmediate(panelObject);
+            bool closeAfterEveryMission = MonetizrManager.closeRewardCenterAfterEveryMission;
+
+            try
+            {
+                MonetizrManager.closeRewardCenterAfterEveryMission = false;
+                Assert.DoesNotThrow(panel.AddNewUIMissions);
+            }
+            finally
+            {
+                MonetizrManager.closeRewardCenterAfterEveryMission = closeAfterEveryMission;
+            }
         }
 
         private static ServerCampaign Campaign (string id)
