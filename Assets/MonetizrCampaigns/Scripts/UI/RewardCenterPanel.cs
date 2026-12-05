@@ -231,6 +231,18 @@ namespace Monetizr.SDK.UI
             moneyText.text = money;
         }
 
+        // The brand name comes from the campaign's "text" asset, which many campaigns don't have (none of DEV 05's on
+        // 05/12/2026): leave the brand out instead of showing "Watch video by  and earn".
+        internal static string BrandPart (string preposition, string brandName)
+        {
+            return string.IsNullOrEmpty(brandName) ? "" : $" {preposition} {brandName}";
+        }
+
+        internal static string BrandTitle (string brandName, string missionKind)
+        {
+            return string.IsNullOrEmpty(brandName) ? char.ToUpperInvariant(missionKind[0]) + missionKind.Substring(1) : $"{brandName} {missionKind}";
+        }
+
         private void AddRewardedVideoChallenge(MonetizrRewardedItem item, Mission m, int missionId)
         {
             string campaignId = m.campaignId;
@@ -243,8 +255,8 @@ namespace Monetizr.SDK.UI
                 rewardTitle = m.campaign.GetAsset<string>(AssetsType.CustomCoinString);
             }
 
-            m.missionTitle = $"{brandName} video";
-            m.missionDescription = $"Watch video by {brandName} and earn {MonetizrUtils.ScoresToString(m.reward)} {rewardTitle}";
+            m.missionTitle = BrandTitle(brandName, "video");
+            m.missionDescription = $"Watch video{BrandPart("by", brandName)} and earn {MonetizrUtils.ScoresToString(m.reward)} {rewardTitle}";
             m.progress = 1;
             m.brandName = brandName;
             m.claimButtonText = "Watch video";
@@ -264,8 +276,8 @@ namespace Monetizr.SDK.UI
 
             Func<ulong> getCurrencyFunc = MonetizrManager.gameRewards[m.rewardType].GetCurrencyFunc;
 
-            m.missionTitle = $"{brandName} multiply";
-            m.missionDescription = $"Earn {MonetizrUtils.ScoresToString(m.reward)} {rewardTitle} and double it with {brandName}";
+            m.missionTitle = BrandTitle(brandName, "multiply");
+            m.missionDescription = $"Earn {MonetizrUtils.ScoresToString(m.reward)} {rewardTitle} and double it{BrandPart("with", brandName)}";
             m.progress = ((float)(getCurrencyFunc() - m.startMoney)) / (float)m.reward;
             m.brandName = brandName;
             m.claimButtonText = "Claim reward";
@@ -291,8 +303,8 @@ namespace Monetizr.SDK.UI
 
             Func<ulong> getCurrencyFunc = MonetizrManager.gameRewards[m.rewardType].GetCurrencyFunc;
 
-            m.missionTitle = $"{brandName} survey";
-            m.missionDescription = $"Complete survey and earn {MonetizrUtils.ScoresToString(m.reward)} {rewardTitle} with {brandName}";
+            m.missionTitle = BrandTitle(brandName, "survey");
+            m.missionDescription = $"Complete survey and earn {MonetizrUtils.ScoresToString(m.reward)} {rewardTitle}{BrandPart("with", brandName)}";
             m.progress = 1.0f;
             m.brandName = brandName;
             m.claimButtonText = "Start survey";
@@ -315,7 +327,7 @@ namespace Monetizr.SDK.UI
 
             Func<ulong> getCurrencyFunc = MonetizrManager.gameRewards[m.rewardType].GetCurrencyFunc;
 
-            m.missionTitle = $"{brandName} giveaway";
+            m.missionTitle = BrandTitle(brandName, "giveaway");
 
             bool needToPlayVideo = !(m.campaignServerSettings.GetParam("email_giveaway_mission_without_video") == "true");
 
@@ -324,9 +336,9 @@ namespace Monetizr.SDK.UI
 #endif
 
             if (needToPlayVideo)
-                m.missionDescription = $"Watch video and get $3 OFF Coupon from {brandName}";
+                m.missionDescription = $"Watch video and get $3 OFF Coupon{BrandPart("from", brandName)}";
             else
-                m.missionDescription = $"Get {MonetizrUtils.ScoresToString(m.reward)} {rewardTitle} from {brandName}";
+                m.missionDescription = $"Get {MonetizrUtils.ScoresToString(m.reward)} {rewardTitle}{BrandPart("from", brandName)}";
 
             m.progress = 1;
             m.brandName = brandName;
@@ -355,8 +367,8 @@ namespace Monetizr.SDK.UI
 
             Func<ulong> getCurrencyFunc = MonetizrManager.gameRewards[m.rewardType].GetCurrencyFunc;
 
-            m.missionTitle = $"{brandName} challenge";
-            m.missionDescription = $"Complete challenge and get {MonetizrUtils.ScoresToString(m.reward)} {rewardTitle} from {brandName}";
+            m.missionTitle = BrandTitle(brandName, "challenge");
+            m.missionDescription = $"Complete challenge and get {MonetizrUtils.ScoresToString(m.reward)} {rewardTitle}{BrandPart("from", brandName)}";
             m.progress = 1;
             m.brandName = brandName;
             m.claimButtonText = "Play!";
