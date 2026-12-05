@@ -45,6 +45,8 @@ namespace Monetizr.SDK.Core
         private bool _isActive = false;
         private bool _isMissionsIsOutdated = true;
         private int debugAttempt = 0;
+        private int campaignRequestId = 0;
+        private bool isRequestingCampaigns = false;
 
         private void Awake ()
         {
@@ -126,15 +128,45 @@ namespace Monetizr.SDK.Core
 
         private async void RequestCampaigns (Action onRequestComplete)
         {
-            await ConnectionsClient.GetGlobalSettings();
-            CheckAnalyticsProxy();
-            CheckCGPLogging();
+            await RequestCampaignsAsync(onRequestComplete);
+        }
 
-            campaigns = new List<ServerCampaign>();
-            campaigns = await ConnectionsClient.GetList();
-            campaigns = await CampaignManager.Instance.ProcessCampaigns(campaigns);
+        /// <summary>
+        /// Downloads and processes the campaigns, then calls onRequestComplete. Never throws: a failed request (no network,
+        /// API down) counts as "no campaigns", and the periodic retry asks again later.
+        /// </summary>
+        internal async Task RequestCampaignsAsync (Action onRequestComplete)
+        {
+            int requestId = ++campaignRequestId;
+            isRequestingCampaigns = true;
+            List<ServerCampaign> received;
 
-            if (campaigns == null || campaigns.Count <= 0)
+            try
+            {
+                await ConnectionsClient.GetGlobalSettings();
+                CheckAnalyticsProxy();
+                CheckCGPLogging();
+
+                received = await ConnectionsClient.GetList();
+                received = await CampaignManager.Instance.ProcessCampaigns(received);
+            }
+            catch (Exception e)
+            {
+                MonetizrLogger.PrintError($"Campaign request failed: {e.Message}", true);
+                received = new List<ServerCampaign>();
+            }
+
+            // An API key change or a restart started a newer request while this one was running (and cancelled it).
+            if (requestId != campaignRequestId)
+            {
+                MonetizrLogger.Print("Campaign request replaced by a newer one, result discarded.");
+                return;
+            }
+
+            isRequestingCampaigns = false;
+            campaigns = received ?? new List<ServerCampaign>();
+
+            if (campaigns.Count <= 0)
             {
                 MonetizrLogger.PrintWarning("No Campaigns available or error obtaining them.", true);
                 onRequestComplete?.Invoke();
@@ -152,6 +184,9 @@ namespace Monetizr.SDK.Core
 
         private async void SetupLocalTestingCampaign(Action onRequestComplete)
         {
+            // Replaces any server request still running for the previous API key.
+            campaignRequestId++;
+            isRequestingCampaigns = false;
             ConnectionsClient.GlobalSettings = LocalTestCampaignManager.GetGlobalSettings();
             campaigns = await LocalTestCampaignManager.GetCampaigns();
             localSettings.LoadOldAndUpdateNew(campaigns);
@@ -186,7 +221,7 @@ namespace Monetizr.SDK.Core
             while (true)
             {
                 yield return new WaitForSeconds(time);
-                if (campaigns.Count != 0) continue;
+                if (campaigns.Count != 0 || isRequestingCampaigns) continue;
                 _isActive = false;
                 RequestCampaigns(onRequestComplete);
             }

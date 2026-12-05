@@ -56,11 +56,21 @@ namespace Monetizr.Tests
             return instance;
         }
 
-        /// <summary>Gives a bare instance the HTTP client that request headers and URL macros read. It sends nothing by itself.</summary>
-        public static void AddConnectionsClient (MonetizrInstance instance, string apiKey = "test-api-key")
+        /// <summary>
+        /// Gives a bare instance the HTTP client that request headers and URL macros read. It sends nothing by itself.
+        /// Pass an unreachable <paramref name="baseApiUrl"/> (e.g. http://127.0.0.1:1) when the test makes the SDK call its API.
+        /// </summary>
+        public static MonetizrHttpClient AddConnectionsClient (MonetizrInstance instance, string apiKey = "test-api-key", string baseApiUrl = null)
         {
-            typeof(MonetizrInstance).GetProperty("ConnectionsClient", BindingFlags.Instance | BindingFlags.NonPublic)
-                .SetValue(instance, new MonetizrHttpClient(apiKey));
+            MonetizrHttpClient client = new MonetizrHttpClient(apiKey);
+
+            if (baseApiUrl != null)
+            {
+                typeof(MonetizrHttpClient).GetField("_baseApiUrl", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(client, baseApiUrl);
+            }
+
+            typeof(MonetizrInstance).GetProperty("ConnectionsClient", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(instance, client);
+            return client;
         }
 
         private static void DestroyMonetizrInstance ()
