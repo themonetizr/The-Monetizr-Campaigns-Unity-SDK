@@ -201,5 +201,16 @@ namespace Monetizr.Tests
         {
             Assert.AreEqual(expected, LocalTestCampaignManager.IsLocalAsset(url));
         }
+
+        // The SDK reads an asset's file type from its URL: an html asset is unzipped only when the URL ends in ".zip". The
+        // local html asset ("localtest_html1", no extension) was saved as "video." and never unzipped, so the LOCAL_TESTING
+        // video mission stopped on the loading screen (05/12/2026). Its URL now carries the extension, which Resources.Load
+        // doesn't take.
+        [TestCase("localtest_html1.zip", "LocalTestCampaign/localtest_html1")]
+        [TestCase("localtest_reward_center", "LocalTestCampaign/localtest_reward_center")]
+        public void LocalAssetResourcePath_LeavesOutTheExtension (string url, string expected)
+        {
+            Assert.AreEqual(expected, LocalTestCampaignManager.GetResourcePath(url));
+        }
     }
 }

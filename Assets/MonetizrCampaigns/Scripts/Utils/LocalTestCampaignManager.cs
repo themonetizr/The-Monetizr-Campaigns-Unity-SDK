@@ -4,6 +4,7 @@ using Monetizr.SDK.Missions;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -36,8 +37,18 @@ namespace Monetizr.SDK.Utils
 
         public static byte[] LoadLocalAsset (string assetName)
         {
-            TextAsset asset = Resources.Load<TextAsset>("LocalTestCampaign/" + assetName);
+            TextAsset asset = Resources.Load<TextAsset>(GetResourcePath(assetName));
             return asset ? asset.bytes : null;
+        }
+
+        /// <summary>
+        /// A local asset URL can carry the file's extension, like a server URL ("localtest_html1.zip"): the SDK reads the
+        /// asset's file type from it (an html asset is unzipped only when its URL ends in .zip). Resources.Load takes the
+        /// name without it.
+        /// </summary>
+        internal static string GetResourcePath (string assetName)
+        {
+            return "LocalTestCampaign/" + Path.GetFileNameWithoutExtension(assetName);
         }
     }
 }
