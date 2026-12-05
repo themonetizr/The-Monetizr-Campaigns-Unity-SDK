@@ -12,6 +12,7 @@ using Monetizr.SDK.VAST;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
@@ -137,38 +138,36 @@ namespace Monetizr.SDK.UI
                 case PanelId.SurveyWebView:
                     MonetizrLogger.Print("Preparing Survey.");
                     PrepareSurveyPanel(m);
-                    MonetizrMobileAnalytics.TrackEvent(currentMission, this, EventType.Impression);
-                    impressionStarts = true;
                     break;
 
                 case PanelId.HtmlWebPageView:
                     MonetizrLogger.Print("Preparing HTML.");
                     PrepareWebViewPanel(m);
-                    MonetizrMobileAnalytics.TrackEvent(currentMission, this, EventType.Impression);
-                    impressionStarts = true;
                     break;
 
                 case PanelId.ActionHtmlPanelView:
                     MonetizrLogger.Print("Preparing Action/ENDCARD.");
                     PrepareActionPanel(m);
-                    MonetizrMobileAnalytics.TrackEvent(currentMission, this, EventType.Impression);
-                    impressionStarts = true;
                     break;
 
                 case PanelId.StartNotification:
                     MonetizrLogger.Print("Preparing StartNotification.");
                     PrepareStartNotificationPanel(m);
-                    MonetizrMobileAnalytics.TrackEvent(currentMission, this, EventType.Impression);
-                    impressionStarts = true;
                     break;
 
                 case PanelId.CongratsNotification:
                     MonetizrLogger.Print("Preparing CongratsNotification.");
                     PrepareCongratsNotificationPanel(m);
-                    MonetizrMobileAnalytics.TrackEvent(currentMission, this, EventType.Impression);
-                    impressionStarts = true;
+                    break;
+
+                case PanelId.RewardCenter:
+                    MonetizrLogger.Print("Preparing RewardCenter.");
+                    PrepareRewardCenterPanel(m);
                     break;
             }
+
+            MonetizrMobileAnalytics.TrackEvent(currentMission, this, EventType.Impression);
+            impressionStarts = true;
 
             if (!string.IsNullOrEmpty(_webUrl))
             {
@@ -248,6 +247,30 @@ namespace Monetizr.SDK.UI
             frame = new Rect(0, 0, 600, 800);
 #endif
             _webView.Frame = frame;
+        }
+
+        internal void PrepareRewardCenterPanel (Mission mission)
+        {
+            ServerCampaign campaign = mission.campaign;
+
+            string templateIndexPath = campaign.GetAsset<string>(AssetsType.RewardCenterPathString);
+            if (string.IsNullOrEmpty(templateIndexPath) || !File.Exists(templateIndexPath))
+            {
+                MonetizrLogger.PrintError($"RewardCenter template missing. Path: {templateIndexPath}");
+                _OnSkipPress();
+                return;
+            }
+
+            string runtimeIndexPath = RewardCenterHTMLBuilder.BuildHTML(campaign, templateIndexPath);
+            if (string.IsNullOrEmpty(runtimeIndexPath) || !File.Exists(runtimeIndexPath))
+            {
+                MonetizrLogger.PrintError($"RewardCenter runtime build failed. Path: {runtimeIndexPath}");
+                _OnSkipPress();
+                return;
+            }
+
+            _webUrl = "file://" + runtimeIndexPath;
+            _webView.Load(_webUrl);
         }
 
         internal void PrepareSurveyPanel(Mission m)

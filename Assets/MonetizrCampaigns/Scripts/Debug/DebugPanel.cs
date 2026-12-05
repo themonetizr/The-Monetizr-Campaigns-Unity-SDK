@@ -21,6 +21,8 @@ namespace Monetizr.SDK.Debug
         public Button developmentButton;
 
         private bool isCampaignsList = true;
+        private int devButtonTapCount = 0;
+        private bool isDevButtonUnlocked = false;
 
         private new void Awake ()
         {
@@ -45,19 +47,32 @@ namespace Monetizr.SDK.Debug
             {
                 bool campaignContainsKey = DebugSettings.campaignKeys.Contains(debugAPIKey);
                 isCampaignsList = campaignContainsKey;
-                campaignButton.interactable = !campaignContainsKey;
-                developmentButton.interactable = campaignContainsKey;
+                campaignButton.interactable = campaignContainsKey;
+                developmentButton.interactable = !campaignContainsKey;
+                if (!campaignContainsKey) isDevButtonUnlocked = true;
             }
 
             UpdateAPIKeyList();
             UpdateVersionText();
         }
 
-        public void OnAPIKeyButtonClick (bool isCampaignsList)
+        public void OnAPIKeyButtonClick (bool incomingIsCampaignsList)
         {
-            this.isCampaignsList = isCampaignsList;
-            campaignButton.interactable = !isCampaignsList;
-            developmentButton.interactable = isCampaignsList;
+            bool targetList = !incomingIsCampaignsList;
+
+            if (!targetList)
+            {
+                if (!isDevButtonUnlocked)
+                {
+                    devButtonTapCount++;
+                    if (devButtonTapCount < 10) return;
+                    isDevButtonUnlocked = true;
+                }
+            }
+
+            this.isCampaignsList = targetList;
+            campaignButton.interactable = targetList;
+            developmentButton.interactable = !targetList;
             UpdateAPIKeyList();
         }
 
