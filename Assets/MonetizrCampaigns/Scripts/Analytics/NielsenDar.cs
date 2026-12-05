@@ -25,7 +25,10 @@ namespace Monetizr.SDK.Analytics
 
         internal static void Track(ServerCampaign serverCampaign, AdPlacement type)
         {
-            string darTagUrl = ReplaceMacros(serverCampaign.dar_tag, serverCampaign, type, "");
+            string darTagUrl = BuildTrackingUrl(serverCampaign, type);
+
+            // Most campaigns have no DAR tag. Requesting "" fails on every impression ("Curl error 3: URL rejected").
+            if (string.IsNullOrEmpty(darTagUrl)) return;
 
             MonetizrLogger.Print($"DAR: {darTagUrl}");
 
@@ -33,6 +36,13 @@ namespace Monetizr.SDK.Analytics
             UnityWebRequest www = UnityWebRequest.Get(darTagUrl);
             UnityWebRequestAsyncOperation operation = www.SendWebRequest();
 #endif
+        }
+
+        /// <summary>The DAR request URL for an impression, or null when the campaign has no DAR tag.</summary>
+        internal static string BuildTrackingUrl(ServerCampaign serverCampaign, AdPlacement type)
+        {
+            if (string.IsNullOrWhiteSpace(serverCampaign?.dar_tag)) return null;
+            return ReplaceMacros(serverCampaign.dar_tag, serverCampaign, type, "");
         }
 
         internal static string ReplaceMacros(string originalString, ServerCampaign serverCampaign, AdPlacement type,
