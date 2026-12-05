@@ -35,18 +35,18 @@ namespace Monetizr.Tests
             request.SetRequestHeader("player-id", MonetizrMobileAnalytics.deviceIdentifier);
             request.SetRequestHeader("app-bundle-id", MonetizrSettings.bundleID);
             request.SetRequestHeader("sdk-version", MonetizrSettings.SDKVersion);
-            request.SetRequestHeader("os-group", MonetizrMobileAnalytics.GetOsGroup());
+            //request.SetRequestHeader("os-group", MonetizrMobileAnalytics.GetOsGroup());
             request.SetRequestHeader("ad-id", MonetizrMobileAnalytics.advertisingID);
             request.SetRequestHeader("screen-width", Screen.width.ToString());
             request.SetRequestHeader("screen-height", Screen.height.ToString());
             request.SetRequestHeader("screen-dpi", Screen.dpi.ToString(CultureInfo.InvariantCulture));
-            request.SetRequestHeader("device-group", MonetizrMobileAnalytics.GetDeviceGroup().ToString().ToLower());
+            //request.SetRequestHeader("device-group", MonetizrMobileAnalytics.GetDeviceGroup().ToString().ToLower());
             request.SetRequestHeader("device-memory", SystemInfo.systemMemorySize.ToString());
             request.SetRequestHeader("device-model", MonetizrUtils.EncodeStringIntoAscii(SystemInfo.deviceModel));
             request.SetRequestHeader("device-name", MonetizrUtils.EncodeStringIntoAscii(SystemInfo.deviceName));
             request.SetRequestHeader("internet-connection", NetworkingUtils.GetInternetConnectionType());
             request.SetRequestHeader("local-time-stamp", ((DateTimeOffset)DateTime.Now).ToUnixTimeSeconds().ToString());
-            request.SetRequestHeader("Authorization", "Bearer " + MonetizrManager.Instance.ConnectionsClient.currentApiKey);
+            //request.SetRequestHeader("Authorization", "Bearer " + MonetizrManager.Instance.ConnectionsClient.currentApiKey);
             request.SetRequestHeader("Accept", "application/json");
 
             return request;

@@ -1,18 +1,19 @@
+using Monetizr.SDK.Campaigns;
+using Monetizr.SDK.Core;
+using Monetizr.SDK.Debug;
+using Monetizr.SDK.Missions;
+using Monetizr.SDK.Rewards;
+using Monetizr.SDK.Utils;
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Net.Http;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
-using System.Net;
-using Monetizr.SDK.Utils;
-using Monetizr.SDK.Debug;
-using Monetizr.SDK.Missions;
-using Monetizr.SDK.Campaigns;
-using Monetizr.SDK.Core;
 using UnityEngine.Networking;
-using Monetizr.SDK.Rewards;
 
 namespace Monetizr.SDK.Networking
 {
@@ -105,7 +106,11 @@ namespace Monetizr.SDK.Networking
             UnityWebRequest uwr = UnityWebRequest.Get(url);
             uwr.timeout = 10;
 
-            await uwr.SendWebRequest();
+            var operation = uwr.SendWebRequest();
+            var tcs = new TaskCompletionSource<bool>();
+            operation.completed += _ => tcs.TrySetResult(true);
+            if (operation.isDone)tcs.TrySetResult(true);
+            await tcs.Task;
 
             if (uwr.result == UnityWebRequest.Result.ConnectionError || uwr.result == UnityWebRequest.Result.ProtocolError || uwr.result == UnityWebRequest.Result.DataProcessingError)
             {

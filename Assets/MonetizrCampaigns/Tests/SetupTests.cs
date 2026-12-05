@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using Monetizr.SDK.Core;
 using Monetizr.SDK.Analytics;
+using Monetizr.SDK;
 
 namespace Monetizr.Tests
 {

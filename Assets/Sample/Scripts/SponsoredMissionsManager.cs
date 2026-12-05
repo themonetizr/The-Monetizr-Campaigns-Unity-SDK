@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using Monetizr.SDK.Core;
 using Monetizr.SDK.Utils;
 using Monetizr.SDK.Debug;
+using Monetizr.SDK;
 
 #if UNITY_IOS
     using UnityEngine.iOS;
