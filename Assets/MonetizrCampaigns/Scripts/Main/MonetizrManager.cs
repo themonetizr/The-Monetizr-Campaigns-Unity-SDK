@@ -212,27 +212,39 @@ namespace Monetizr.SDK
 
         public static void EngagedUserAction (OnComplete onComplete)
         {
-            isUsingEngagedUserAction = true;
             MonetizrLogger.Print("Started EngageUserAction");
-            Assert.IsNotNull(MonetizrInstance.Instance, "Monetizr SDK has not been initialized. Call MonetizrManager.Initalize first.");
-            List<Mission> missions = MonetizrInstance.Instance.missionsManager.GetMissionsForRewardCenter(MonetizrInstance.Instance?.GetActiveCampaign());
 
-            if (MonetizrInstance.Instance.GetActiveCampaign() == null)
+            // A real check, not Assert.IsNotNull: assertions are stripped from release builds.
+            if (MonetizrInstance.Instance == null)
+            {
+                MonetizrLogger.PrintError("SKIPPED - Monetizr SDK has not been initialized. Call MonetizrManager.Initialize first.");
+                onComplete?.Invoke(OnCompleteStatus.Skipped);
+                return;
+            }
+
+            isUsingEngagedUserAction = true;
+            ServerCampaign activeCampaign = MonetizrInstance.Instance.GetActiveCampaign();
+
+            if (activeCampaign == null)
             {
                 MonetizrLogger.Print("SKIPPED - NO CAMPAIGN");
+                onComplete?.Invoke(OnCompleteStatus.Skipped);
+                return;
             }
+
+            List<Mission> missions = MonetizrInstance.Instance.missionsManager.GetMissionsForRewardCenter(activeCampaign);
 
             if (missions == null || missions.Count == 0)
             {
                 MonetizrLogger.Print("SKIPPED - NO MISSIONS");
-                onComplete(OnCompleteStatus.Skipped);
+                onComplete?.Invoke(OnCompleteStatus.Skipped);
                 return;
             }
 
             if (missions[0].amountOfRVOffersShown == 0)
             {
                 MonetizrLogger.Print("SKIPPED - NO RV");
-                onComplete(OnCompleteStatus.Skipped);
+                onComplete?.Invoke(OnCompleteStatus.Skipped);
                 return;
             }
 
@@ -241,7 +253,7 @@ namespace Monetizr.SDK
             MonetizrInstance.Instance.ShowRewardCenter(null, (Action<bool>)((bool p) =>
             {
                 MonetizrLogger.Print("ShowRewardCenter OnComplete!");
-                onComplete(hasCompletedEngagedUserAction ? OnCompleteStatus.Completed : OnCompleteStatus.Skipped);
+                onComplete?.Invoke(hasCompletedEngagedUserAction ? OnCompleteStatus.Completed : OnCompleteStatus.Skipped);
                 hasCompletedEngagedUserAction = false;
             }));
         }
