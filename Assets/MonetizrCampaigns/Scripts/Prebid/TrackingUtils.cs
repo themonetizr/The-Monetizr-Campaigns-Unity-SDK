@@ -1,5 +1,6 @@
 using Monetizr.SDK.Core;
 using Monetizr.SDK.Debug;
+using Monetizr.SDK.Networking;
 using SimpleJSON;
 using System;
 using System.Collections;
@@ -33,7 +34,7 @@ namespace Monetizr.SDK.Prebid
             {
                 if (string.IsNullOrEmpty(url)) continue;
 
-                MonetizrLogger.Print("Firing tracker: " + url);
+                MonetizrLogger.Print("Firing tracker: " + NetworkingUtils.WithoutQuery(url));
                 MonetizrInstance.Instance.StartCoroutine(Fire(url));
             }
         }
@@ -47,7 +48,7 @@ namespace Monetizr.SDK.Prebid
 
                 if (request.result != UnityWebRequest.Result.Success)
                 {
-                    MonetizrLogger.PrintWarning("Tracker failed: " + request.error + " (" + url + ")");
+                    MonetizrLogger.PrintWarning("Tracker failed: " + request.error + " (" + NetworkingUtils.WithoutQuery(url) + ")");
                 }
             }
         }
@@ -73,7 +74,7 @@ namespace Monetizr.SDK.Prebid
                 if (bid["nurl"] != null && bid["nurl"].IsString)
                 {
                     string nurl = bid["nurl"].Value;
-                    MonetizrLogger.Print("[PrebidParser] Extracted nurl tracker: " + nurl);
+                    MonetizrLogger.Print("[PrebidParser] Extracted nurl tracker: " + NetworkingUtils.WithoutQuery(nurl));
                     urls.Add(nurl);
                 }
             }
@@ -120,7 +121,7 @@ namespace Monetizr.SDK.Prebid
                                 {
                                     string url = tracker.Value;
                                     urls.Add(url);
-                                    MonetizrLogger.Print("[PrebidParser] Extracted imptracker: " + url);
+                                    MonetizrLogger.Print("[PrebidParser] Extracted imptracker: " + NetworkingUtils.WithoutQuery(url));
                                 }
                             }
                         }
@@ -160,7 +161,7 @@ namespace Monetizr.SDK.Prebid
                 if (bid["burl"] != null && bid["burl"].IsString)
                 {
                     string burl = bid["burl"].Value;
-                    MonetizrLogger.Print("[PrebidParser] Extracted burl tracker: " + burl);
+                    MonetizrLogger.Print("[PrebidParser] Extracted burl tracker: " + NetworkingUtils.WithoutQuery(burl));
                     urls.Add(burl);
                 }
             }

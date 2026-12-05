@@ -7,6 +7,7 @@ using System;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using Monetizr.SDK.Debug;
+using Monetizr.SDK.Networking;
 
 namespace Monetizr.SDK.Prebid
 {
@@ -101,7 +102,7 @@ namespace Monetizr.SDK.Prebid
             {
                 var cb = CallbackKeeper.Get(userData);
                 var s = TakeUtf8StringAndFree(jsonUtf8);
-                MonetizrLogger.Print($"[Prebid][iOS] result: {Truncate(s, 200)}");
+                MonetizrLogger.Print($"[Prebid][iOS] result: {Truncate(NetworkingUtils.WithoutQuery(s), 200)}");
                 cb?.Invoke(s ?? string.Empty);
             }
             catch (Exception ex)
@@ -130,7 +131,7 @@ namespace Monetizr.SDK.Prebid
             }
             public void onResult(string vastUrl)
             {
-                MonetizrLogger.Print($"[Prebid][Android] onResult: {vastUrl}");
+                MonetizrLogger.Print($"[Prebid][Android] onResult: {NetworkingUtils.WithoutQuery(vastUrl)}");
                 _onResult?.Invoke(vastUrl ?? "");
             }
         }

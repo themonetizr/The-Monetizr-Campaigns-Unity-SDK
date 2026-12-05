@@ -156,9 +156,28 @@ namespace Monetizr.SDK.Networking
 
             string separator = !baseUrl.Contains("?") ? "?" : baseUrl.EndsWith("?") || baseUrl.EndsWith("&") ? "" : "&";
             string finalUrl = baseUrl + separator + builder.ToString();
-            MonetizrLogger.Print($"Endpoint - Built URL: {finalUrl}");
+            MonetizrLogger.Print($"Endpoint - Built URL: {WithoutQuery(finalUrl)} ({resolvedParams.Count} parameters, values not logged)");
             return finalUrl;
         }
+
+        /// <summary>
+        /// The URL without its query, for logs: ad request and tracker URLs carry the player's IP, location and advertising ID there.
+        /// Test builds show the log on screen, and testers share screenshots of it.
+        /// </summary>
+        internal static string WithoutQuery (string url)
+        {
+            if (string.IsNullOrEmpty(url)) return url;
+            int query = url.IndexOf('?');
+            return query < 0 ? url : url.Substring(0, query);
+        }
+
+        /// <summary>The first characters of an API key, for logs: enough to tell keys apart without showing them.</summary>
+        internal static string MaskKey (string key)
+        {
+            if (string.IsNullOrEmpty(key)) return key;
+            return key.Length <= 8 ? "..." : key.Substring(0, 4) + "...";
+        }
+
         public static bool IsExternalURL (string url)
         {
             if (string.IsNullOrEmpty(url)) return false;

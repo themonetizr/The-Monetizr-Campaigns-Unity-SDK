@@ -1,4 +1,5 @@
 using Monetizr.SDK.Debug;
+using Monetizr.SDK.Networking;
 using SimpleJSON;
 using System;
 using System.Collections.Generic;
@@ -155,7 +156,7 @@ namespace Monetizr.SDK.Prebid
                     if (adNode != null && !string.IsNullOrEmpty(adNode.InnerText))
                     {
                         string vastUrl = adNode.InnerText.Trim();
-                        MonetizrLogger.Print("Found Playlist. Extracted first VAST URL: " + vastUrl);
+                        MonetizrLogger.Print("Found Playlist. Extracted first VAST URL: " + NetworkingUtils.WithoutQuery(vastUrl));
                         responseType = EndpointResponseType.Playlist;
                         return vastUrl;
                     }

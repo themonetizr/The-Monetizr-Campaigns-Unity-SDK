@@ -7,6 +7,7 @@ using System.Text;
 using Monetizr.SDK.Debug;
 using Monetizr.SDK.Campaigns;
 using Monetizr.SDK.Core;
+using Monetizr.SDK.Networking;
 using UnityEngine.Networking;
 
 namespace Monetizr.SDK.Analytics
@@ -30,7 +31,7 @@ namespace Monetizr.SDK.Analytics
             // Most campaigns have no DAR tag. Requesting "" fails on every impression ("Curl error 3: URL rejected").
             if (string.IsNullOrEmpty(darTagUrl)) return;
 
-            MonetizrLogger.Print($"DAR: {darTagUrl}");
+            MonetizrLogger.Print($"DAR: {NetworkingUtils.WithoutQuery(darTagUrl)}");
 
 #if !UNITY_EDITOR
             UnityWebRequest www = UnityWebRequest.Get(darTagUrl);

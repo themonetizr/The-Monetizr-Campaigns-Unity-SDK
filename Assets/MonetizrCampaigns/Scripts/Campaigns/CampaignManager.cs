@@ -211,7 +211,7 @@ namespace Monetizr.SDK.Campaigns
 
                 if (!isSuccess || string.IsNullOrEmpty(content))
                 {
-                    MonetizrLogger.PrintWarning("Endpoint failed: " + baseUrl);
+                    MonetizrLogger.PrintWarning("Endpoint failed: " + NetworkingUtils.WithoutQuery(baseUrl));
                     continue;
                 }
 
@@ -236,7 +236,7 @@ namespace Monetizr.SDK.Campaigns
                         return campaign;
 
                     default:
-                        MonetizrLogger.Print("Endpoint - Response not usable (empty/error/unknown) at: " + baseUrl);
+                        MonetizrLogger.Print("Endpoint - Response not usable (empty/error/unknown) at: " + NetworkingUtils.WithoutQuery(baseUrl));
                         break;
                 }
             }
@@ -247,7 +247,7 @@ namespace Monetizr.SDK.Campaigns
 
         private async Task<string> FetchPrebid (string prebidData, string prebidHost, int timeoutMs = 3000)
         {
-            MonetizrLogger.PrintWarning("Prebid - Fetching with: " + prebidData);
+            MonetizrLogger.PrintWarning($"Prebid - Fetching ({prebidData?.Length ?? 0} characters of request data, not logged: it has the player's IP, location and advertising ID).");
 
             TaskCompletionSource<string> tcs = new TaskCompletionSource<string>();
 

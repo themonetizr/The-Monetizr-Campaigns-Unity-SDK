@@ -167,13 +167,6 @@ namespace Monetizr.SDK.Networking
             return string.IsNullOrEmpty(response.error) ? what : $"{what} ({response.error})";
         }
 
-        // Fallback endpoint URLs carry the device IP and location in their query: keep it out of the logs.
-        private static string WithoutQuery (string url)
-        {
-            int query = url.IndexOf('?');
-            return query < 0 ? url : url.Substring(0, query);
-        }
-
         /// <summary>GET without the SDK headers (fallback ad endpoints). Returns (false, "") when anything fails.</summary>
         public static async Task<(bool isSuccess,string content)> DownloadUrlAsString (string url)
         {
@@ -181,7 +174,7 @@ namespace Monetizr.SDK.Networking
 
             if (!response.IsSuccess)
             {
-                MonetizrLogger.PrintError($"Request failed: {Describe(response)} - GET {WithoutQuery(url)}");
+                MonetizrLogger.PrintError($"Request failed: {Describe(response)} - GET {NetworkingUtils.WithoutQuery(url)}");
                 return (false, "");
             }
 
@@ -203,15 +196,15 @@ namespace Monetizr.SDK.Networking
 
             if (response.failure != RequestFailure.None && response.failure != RequestFailure.Http)
             {
-                throw new ApiRequestException(response.failure, $"{Describe(response)} after {seconds} s - GET {WithoutQuery(url)} (connection: {NetworkingUtils.GetInternetConnectionType()})");
+                throw new ApiRequestException(response.failure, $"{Describe(response)} after {seconds} s - GET {NetworkingUtils.WithoutQuery(url)} (connection: {NetworkingUtils.GetInternetConnectionType()})");
             }
 
-            MonetizrLogger.Print($"Response is: {response.statusCode} ({seconds} s)");
-            MonetizrLogger.Print(response.text);
+            // Not the body: the campaign list carries the player's IP and location (endpoint_params), and is tens of KB long.
+            MonetizrLogger.Print($"Response is: {response.statusCode} ({seconds} s, {response.text?.Length ?? 0} characters)");
 
             if (response.failure == RequestFailure.Http)
             {
-                MonetizrLogger.PrintError($"GetStringFromUrl failed with code {response.statusCode} for {url}");
+                MonetizrLogger.PrintError($"GetStringFromUrl failed with code {response.statusCode} for {NetworkingUtils.WithoutQuery(url)}");
                 return "";
             }
 
@@ -340,7 +333,7 @@ namespace Monetizr.SDK.Networking
             }
 
             // Its own timeout: this used to change the timeout of the HttpClient shared with every API request.
-            MonetizrLogger.Print($"VastDownloader - Downloading VAST from: {vastUrl}");
+            MonetizrLogger.Print($"VastDownloader - Downloading VAST from: {NetworkingUtils.WithoutQuery(vastUrl)}");
             ApiResponse response = await SendAsync("GET", vastUrl, null, null, Mathf.CeilToInt(timeoutMs / 1000f));
 
             if (!response.IsSuccess)
