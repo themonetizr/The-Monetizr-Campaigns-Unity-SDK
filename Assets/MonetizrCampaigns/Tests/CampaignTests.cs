@@ -142,5 +142,31 @@ namespace Monetizr.Tests
 
             Assert.AreEqual(expected, CampaignUtils.IsCampaignHTML(new Mission { campaign = campaign }));
         }
+
+        // Two DEV 05 campaigns (Amazon, Smart Nanovirus) come with a "logo" asset without a URL (05/12/2026). The campaign was
+        // dropped with only "failed loading assets" in the log, and an analytics error with an empty "loading_error".
+        [Test]
+        public void RequiredAssetWithoutUrl_FailsTheCampaignAndSaysWhy ()
+        {
+            ServerCampaign campaign = TestUtils.CreateCampaign("c1");
+
+            System.Threading.Tasks.Task load = campaign.AssignAssetTextures(new Asset { type = "logo", url = "" }, AssetsType.Unknown, AssetsType.BrandRewardLogoSprite);
+
+            Assert.IsTrue(load.IsCompleted);
+            Assert.IsFalse(campaign.isLoaded);
+            StringAssert.Contains("logo", campaign.loadingError);
+        }
+
+        [Test]
+        public void OptionalAssetWithoutUrl_KeepsTheCampaign ()
+        {
+            ServerCampaign campaign = TestUtils.CreateCampaign("c1");
+
+            System.Threading.Tasks.Task load = campaign.AssignAssetTextures(new Asset { type = "loading_screen", url = "" }, AssetsType.Unknown, AssetsType.LoadingScreenSprite, true);
+
+            Assert.IsTrue(load.IsCompleted);
+            Assert.IsTrue(campaign.isLoaded);
+            Assert.IsEmpty(campaign.loadingError);
+        }
     }
 }

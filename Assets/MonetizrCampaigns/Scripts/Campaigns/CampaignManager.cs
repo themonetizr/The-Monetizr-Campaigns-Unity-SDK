@@ -288,10 +288,11 @@ namespace Monetizr.SDK.Campaigns
                         throw new Exception($"CampaignID: {campaign.id} asset loading failed with error: {campaign.loadingError}");
                     }
                 }
-                catch
+                catch (Exception e)
                 {
                     campaign.isLoaded = false;
-                    MonetizrLogger.PrintError("CampaignID: " + campaign.id + " failed loading assets.", true);
+                    if (string.IsNullOrEmpty(campaign.loadingError)) campaign.loadingError = e.Message;
+                    MonetizrLogger.PrintError($"CampaignID: {campaign.id} failed loading assets: {campaign.loadingError}", true);
                     MonetizrMobileAnalytics.TrackEvent(campaign, null, AdPlacement.AssetsLoading, EventType.Error, new Dictionary<string, string> { { "loading_error", campaign.loadingError } });
                 }
             }

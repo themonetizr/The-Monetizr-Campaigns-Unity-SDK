@@ -171,9 +171,16 @@ namespace Monetizr.SDK.Campaigns
 
         internal async Task AssignAssetTextures(Asset asset, AssetsType texture, AssetsType sprite, bool isOptional = false)
         {
-            if (asset.url == null || asset.url.Length == 0)
+            if (string.IsNullOrEmpty(asset.url))
             {
-                MonetizrLogger.PrintWarning($"Resource {texture} {sprite} has no url in path!");
+                if (isOptional)
+                {
+                    MonetizrLogger.PrintWarning($"Optional asset {asset.type} of campaign {id} has no URL: skipped.");
+                    return;
+                }
+
+                this.loadingError = $"Asset {asset.type} has no URL";
+                MonetizrLogger.PrintWarning($"Campaign {id}: {loadingError}, and the campaign needs it.");
                 this.isLoaded = false;
                 return;
             }
