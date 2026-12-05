@@ -26,5 +26,14 @@ Missions can be interconnected with game events. For example, mission can be loc
 
 Every `MonetizrManager` call is safe before the SDK has loaded, and when it could not start. Callbacks report `Skipped` then. A complete example is in [`Sample/Scripts/SponsoredMissionsManager.cs`](Assets/Sample/Scripts/SponsoredMissionsManager.cs).
 
+### iOS
+
+- **Tracking permission (ATT):** ask for it before `SetAdvertisingIds`, then pass the IDFA and `limitAdTracking = true` unless the player allowed tracking. The Sample does this with Unity's iOS 14 Advertising Support package (`com.unity.ads.ios-support`). Campaigns load either way: without permission the IDFA is all zeros and ads are less targeted.
+- **`NSUserTrackingUsageDescription`:** iOS closes the app when it asks for tracking without this `Info.plist` entry. Add it with a build post-processor or with the setting of the package you use for ATT.
+- **No location permission:** the SDK doesn't use the device location, so no Location Usage Description is needed.
+- **Privacy manifest:** the SDK's `Plugins/PrivacyInfo.xcprivacy` is merged into your app by Unity. It declares no tracking domains, so iOS doesn't block the SDK's requests when the player denies tracking.
+- **Build target:** the SDK embeds the Prebid frameworks with an iOS-only build post-processor. When you build from a script or CI, switch the active build target to iOS and let the scripts recompile before you build. A build that switches the target in the same step runs without the post-processor, and the app comes out without the frameworks.
+- **Devices only:** the Prebid frameworks ship only for devices (`ios-arm64`), so a build for the iOS Simulator doesn't link. Test on an iPhone or iPad.
+
 ### Documentation
 Integration documentation can be found at the [Wiki pages](https://github.com/themonetizr/The-Monetizr-Campaigns-Unity-SDK/wiki/Unity-Campaigns-SDK).
