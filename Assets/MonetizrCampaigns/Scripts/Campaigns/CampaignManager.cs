@@ -57,6 +57,14 @@ namespace Monetizr.SDK.Campaigns
                             break;
                     }
 
+                    // A fallback campaign that got no ad comes back null: drop it here instead of dereferencing it below.
+                    if (campaign == null)
+                    {
+                        MonetizrLogger.PrintWarning($"CampaignID: {campaigns[i].id} - No ad available, campaign skipped.");
+                        campaigns[i] = null;
+                        continue;
+                    }
+
                     campaign.serverSettings = ParameterChecker.TEMPORARY_ConvertNewParameters(campaign.serverSettings);                   
                     ParameterChecker.CheckForMissingParameters(campaign.serverSettings);
                     campaigns[i] = campaign;
