@@ -56,33 +56,37 @@ namespace Monetizr.SDK.Debug
             {
                 bool campaignContainsKey = DebugSettings.campaignKeys != null && DebugSettings.campaignKeys.Contains(debugAPIKey);
                 isCampaignsList = campaignContainsKey;
-                campaignButton.interactable = campaignContainsKey;
-                developmentButton.interactable = !campaignContainsKey;
                 if (!campaignContainsKey) isDevButtonUnlocked = true;
             }
 
+            UpdateListButtons();
             UpdateAPIKeyList();
             UpdateVersionText();
         }
 
-        public void OnAPIKeyButtonClick (bool incomingIsCampaignsList)
+        /// <summary>
+        /// The "Campaigns" button passes true and the "Development" button false (set in the prefab): each one opens the
+        /// list it names. They used to be crossed. The development list opens on the tenth tap while it is locked.
+        /// </summary>
+        public void OnAPIKeyButtonClick (bool showCampaignsList)
         {
-            bool targetList = !incomingIsCampaignsList;
-
-            if (!targetList)
+            if (!showCampaignsList && !isDevButtonUnlocked)
             {
-                if (!isDevButtonUnlocked)
-                {
-                    devButtonTapCount++;
-                    if (devButtonTapCount < 10) return;
-                    isDevButtonUnlocked = true;
-                }
+                devButtonTapCount++;
+                if (devButtonTapCount < 10) return;
+                isDevButtonUnlocked = true;
             }
 
-            this.isCampaignsList = targetList;
-            campaignButton.interactable = targetList;
-            developmentButton.interactable = !targetList;
+            isCampaignsList = showCampaignsList;
+            UpdateListButtons();
             UpdateAPIKeyList();
+        }
+
+        // The button of the list on screen is the one that can't be tapped (greyed out): the other one opens the other list.
+        private void UpdateListButtons ()
+        {
+            campaignButton.interactable = !isCampaignsList;
+            developmentButton.interactable = isCampaignsList;
         }
 
         public void UpdateAPIKeyList ()
