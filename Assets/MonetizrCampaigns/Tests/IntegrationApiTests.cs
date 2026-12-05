@@ -1,5 +1,8 @@
 using Monetizr.SDK;
+using Monetizr.SDK.Core;
+using Monetizr.SDK.Utils;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Monetizr.Tests
 {
@@ -42,6 +45,114 @@ namespace Monetizr.Tests
         public void GetMainCanvas_WithoutTheSdk_ReturnsNull ()
         {
             Assert.IsNull(MonetizrManager.GetMainCanvas());
+        }
+
+        [Test]
+        public void StateQueries_WithoutTheSdk_AreFalse ()
+        {
+            Assert.IsFalse(MonetizrManager.IsInitialized());
+            Assert.IsFalse(MonetizrManager.IsActiveAndEnabled());
+            Assert.IsFalse(MonetizrManager.HasActiveCampaign());
+        }
+
+        [Test]
+        public void StateQueries_WithTheSdkButNoCampaigns ()
+        {
+            TestManager.CreateBareMonetizrInstance();
+
+            Assert.IsTrue(MonetizrManager.IsInitialized());
+            Assert.IsFalse(MonetizrManager.IsActiveAndEnabled());
+            Assert.IsFalse(MonetizrManager.HasActiveCampaign());
+        }
+
+        [Test]
+        public void ShowRewardCenter_WithoutTheSdk_ReportsSkipped ()
+        {
+            OnCompleteStatus? status = null;
+
+            MonetizrManager.ShowRewardCenter(s => status = s);
+
+            Assert.AreEqual(OnCompleteStatus.Skipped, status);
+        }
+
+        [Test]
+        public void ShowRewardCenter_WithoutCampaigns_ReportsSkipped ()
+        {
+            TestManager.CreateBareMonetizrInstance();
+            OnCompleteStatus? status = null;
+
+            MonetizrManager.ShowRewardCenter(s => status = s);
+
+            Assert.AreEqual(OnCompleteStatus.Skipped, status);
+        }
+
+        [Test]
+        public void TeaserAndDebugCalls_WithoutTheSdk_DoNotThrow ()
+        {
+            Assert.DoesNotThrow(() =>
+            {
+                MonetizrManager.OnMainMenuShow();
+                MonetizrManager.ShowTeaser();
+                MonetizrManager.HideTeaser();
+                MonetizrManager.OnMainMenuHide();
+                MonetizrManager.ShowRewardCenter();
+                MonetizrManager.ShowDebug();
+            });
+        }
+
+        [Test]
+        public void OnMainMenuShow_BeforeInitialize_LetsTheTeaserShowOnceTheSdkStarts ()
+        {
+            MonetizrManager.OnMainMenuShow();
+            MonetizrInstance instance = TestManager.CreateBareMonetizrInstance();
+
+            MonetizrManager.ApplyPendingSettings(instance);
+
+            Assert.IsTrue(instance.canTeaserBeVisible);
+        }
+
+        [Test]
+        public void OnMainMenuHide_BeforeInitialize_KeepsTheTeaserHidden ()
+        {
+            MonetizrManager.OnMainMenuShow();
+            MonetizrManager.OnMainMenuHide();
+            MonetizrInstance instance = TestManager.CreateBareMonetizrInstance();
+
+            MonetizrManager.ApplyPendingSettings(instance);
+
+            Assert.IsFalse(instance.canTeaserBeVisible);
+        }
+
+        [Test]
+        public void OnMainMenuShowAndHide_WithTheSdk_ReachTheInstance ()
+        {
+            MonetizrInstance instance = TestManager.CreateBareMonetizrInstance();
+
+            MonetizrManager.OnMainMenuShow();
+            Assert.IsTrue(instance.canTeaserBeVisible);
+
+            MonetizrManager.OnMainMenuHide();
+            Assert.IsFalse(instance.canTeaserBeVisible);
+        }
+
+        [Test]
+        public void TeaserHelper_WithoutTheSdk_DoesNotThrow ()
+        {
+            // Games put TeaserHelper on their menu; it must not break the menu when the SDK did not start.
+            GameObject menu = new GameObject("Menu (test)");
+
+            try
+            {
+                Assert.DoesNotThrow(() => menu.AddComponent<TeaserHelper>());
+                Assert.IsTrue(MonetizrManager.isMainMenuVisible);
+
+                Assert.DoesNotThrow(() => menu.SetActive(false));
+                Assert.IsFalse(MonetizrManager.isMainMenuVisible);
+            }
+            finally
+            {
+                Object.DestroyImmediate(menu);
+            }
         }
     }
 }

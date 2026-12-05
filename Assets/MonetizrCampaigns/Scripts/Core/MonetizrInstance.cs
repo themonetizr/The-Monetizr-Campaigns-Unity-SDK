@@ -192,6 +192,7 @@ namespace Monetizr.SDK.Core
             }
         }
 
+        /// <summary>Games: call <see cref="MonetizrManager.OnMainMenuShow"/>, which also works before the SDK is initialized.</summary>
         public void OnMainMenuShow(bool showNotifications = true)
         {
             canTeaserBeVisible = true;
@@ -220,6 +221,7 @@ namespace Monetizr.SDK.Core
             }
         }
 
+        /// <summary>Games: call <see cref="MonetizrManager.OnMainMenuHide"/>, which also works before the SDK is initialized.</summary>
         public void OnMainMenuHide()
         {
             canTeaserBeVisible = false;
@@ -456,6 +458,7 @@ namespace Monetizr.SDK.Core
             return _activeCampaignId;
         }
 
+        /// <summary>Games: call <see cref="MonetizrManager.HasActiveCampaign"/>, which also works before the SDK is initialized.</summary>
         public bool HasActiveCampaign()
         {
             return _isActive && _activeCampaignId != null;
@@ -466,6 +469,7 @@ namespace Monetizr.SDK.Core
             return _isActive && campaigns.Count > 0;
         }
 
+        /// <summary>Games: call <see cref="MonetizrManager.IsActiveAndEnabled"/>, which also works before the SDK is initialized.</summary>
         public bool IsActiveAndEnabled()
         {
             return Instance != null && Instance.IsSDKActiveAndHasCampaigns();
@@ -574,6 +578,7 @@ namespace Monetizr.SDK.Core
             ShowNotification(onComplete, mission, PanelId.StartNotification);
         }
 
+        /// <summary>Games: call <see cref="MonetizrManager.ShowRewardCenter"/>, which also works before the SDK is initialized.</summary>
         public void ShowRewardCenter(Action UpdateGameUI, Action<bool> onComplete = null)
         {
             Assert.IsNotNull(Instance, "Monetizr SDK has not been initialized. Call MonetizrManager.Initalize first.");
@@ -619,6 +624,7 @@ namespace Monetizr.SDK.Core
             }
         }
 
+        /// <summary>Games: call <see cref="MonetizrManager.ShowTeaser"/>, which also works before the SDK is initialized.</summary>
         public void ShowTeaser(Action UpdateGameUI = null)
         {
             if (!canTeaserBeVisible) return;
@@ -662,6 +668,7 @@ namespace Monetizr.SDK.Core
             Instance.uiController.ShowTeaser(teaserRoot, teaserPosition, UpdateGameUI, uiVersion, campaign);
         }
 
+        /// <summary>Games: call <see cref="MonetizrManager.HideTeaser"/>, which also works before the SDK is initialized.</summary>
         public void HideTeaser(bool checkIfSomeMissionsAvailable = false)
         {
             if (Instance == null) return;
@@ -849,6 +856,7 @@ namespace Monetizr.SDK.Core
             }
         }
 
+        /// <summary>Games: call <see cref="MonetizrManager.ShowDebug"/>, which also works before the SDK is initialized.</summary>
         public void ShowDebug()
         {
             Assert.IsNotNull(Instance, "Monetizr SDK has not been initialized. Call MonetizrManager.Initalize first.");

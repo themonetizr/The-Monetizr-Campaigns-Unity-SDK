@@ -27,6 +27,7 @@ namespace Monetizr.Tests
             MonetizrManager.gameRewards = new Dictionary<RewardType, GameReward>();
             MonetizrManager.teaserPosition = null;
             MonetizrManager.teaserRoot = null;
+            MonetizrManager.isMainMenuVisible = false;
         }
 
         public static void End ()
@@ -83,6 +84,7 @@ namespace Monetizr.Tests
             private bool limitAdvertising;
             private bool isUsingEngagedUserAction;
             private bool hasCompletedEngagedUserAction;
+            private bool isMainMenuVisible;
             private readonly Dictionary<string, string> playerPrefs = new Dictionary<string, string>();
 
             public static Snapshot Take ()
@@ -106,6 +108,7 @@ namespace Monetizr.Tests
                     limitAdvertising = MonetizrMobileAnalytics.limitAdvertising,
                     isUsingEngagedUserAction = MonetizrManager.isUsingEngagedUserAction,
                     hasCompletedEngagedUserAction = MonetizrManager.hasCompletedEngagedUserAction,
+                    isMainMenuVisible = MonetizrManager.isMainMenuVisible,
                 };
 
                 foreach (string key in PlayerPrefsKeys)
@@ -131,6 +134,7 @@ namespace Monetizr.Tests
                 MonetizrMobileAnalytics.limitAdvertising = limitAdvertising;
                 MonetizrManager.isUsingEngagedUserAction = isUsingEngagedUserAction;
                 MonetizrManager.hasCompletedEngagedUserAction = hasCompletedEngagedUserAction;
+                MonetizrManager.isMainMenuVisible = isMainMenuVisible;
 
                 foreach (KeyValuePair<string, string> pref in playerPrefs)
                 {

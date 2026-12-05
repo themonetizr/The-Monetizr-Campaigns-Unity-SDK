@@ -31,6 +31,7 @@ namespace Monetizr.SDK
         internal static Dictionary<RewardType, GameReward> gameRewards = new Dictionary<RewardType, GameReward>();
         internal static Vector2? teaserPosition;
         internal static Transform teaserRoot;
+        internal static bool isMainMenuVisible = false;
 
         /// <summary>The bundle ID the SDK reports: the game's <see cref="bundleId"/> override if set, else the one loaded with the API key.</summary>
         internal static string GetBundleId ()
@@ -147,24 +148,101 @@ namespace Monetizr.SDK
         private static void CreateMonetizrInstance ()
         {
             GameObject monetizrObject = new GameObject("MonetizrInstance");
-            MonetizrInstance monetizrManager = monetizrObject.AddComponent<MonetizrInstance>();
-            GCPManager gcpManager = monetizrObject.AddComponent<GCPManager>();
-            CampaignManager campaignManager = monetizrObject.AddComponent<CampaignManager>();
-
-            if (teaserRoot != null)
-            {
-                MonetizrInstance.Instance.teaserRoot = teaserRoot;
-            }
-
-            if (teaserPosition.HasValue)
-            {
-                MonetizrInstance.Instance.teaserPosition = teaserPosition;
-            }
+            monetizrObject.AddComponent<MonetizrInstance>();
+            monetizrObject.AddComponent<GCPManager>();
+            monetizrObject.AddComponent<CampaignManager>();
+            ApplyPendingSettings(MonetizrInstance.Instance);
         }
 
+        /// <summary>Hands a new SDK instance what the game set before Initialize created it.</summary>
+        internal static void ApplyPendingSettings (MonetizrInstance instance)
+        {
+            if (teaserRoot != null) instance.teaserRoot = teaserRoot;
+            if (teaserPosition.HasValue) instance.teaserPosition = teaserPosition;
+
+            // The teaser appears as soon as campaigns load if the main menu is already on screen.
+            instance.canTeaserBeVisible = isMainMenuVisible;
+        }
+
+        /// <summary>True once <see cref="Initialize"/> has started the SDK. Campaigns may still be loading: see <see cref="IsActiveAndEnabled"/>.</summary>
+        public static bool IsInitialized ()
+        {
+            return MonetizrInstance.Instance != null;
+        }
+
+        /// <summary>True when the SDK is running and has campaigns to show.</summary>
         public static bool IsActiveAndEnabled ()
         {
             return MonetizrInstance.Instance != null && MonetizrInstance.Instance.IsSDKActiveAndHasCampaigns();
+        }
+
+        /// <summary>True when a campaign has been selected to be shown.</summary>
+        public static bool HasActiveCampaign ()
+        {
+            return MonetizrInstance.Instance != null && MonetizrInstance.Instance.HasActiveCampaign();
+        }
+
+        /// <summary>
+        /// Call when the game's main menu appears, or put a <see cref="Utils.TeaserHelper"/> on the menu object.
+        /// Shows the startup notification and/or the teaser when a campaign is available.
+        /// Safe before <see cref="Initialize"/>: the teaser then appears once campaigns load.
+        /// </summary>
+        public static void OnMainMenuShow (bool showNotifications = true)
+        {
+            isMainMenuVisible = true;
+            if (MonetizrInstance.Instance != null) MonetizrInstance.Instance.OnMainMenuShow(showNotifications);
+        }
+
+        /// <summary>Call when the game's main menu goes away. Hides the teaser.</summary>
+        public static void OnMainMenuHide ()
+        {
+            isMainMenuVisible = false;
+            if (MonetizrInstance.Instance != null) MonetizrInstance.Instance.OnMainMenuHide();
+        }
+
+        /// <summary>Shows the teaser of the active campaign, if there is one and the main menu is visible.</summary>
+        public static void ShowTeaser ()
+        {
+            if (MonetizrInstance.Instance != null) MonetizrInstance.Instance.ShowTeaser();
+        }
+
+        public static void HideTeaser ()
+        {
+            if (MonetizrInstance.Instance != null) MonetizrInstance.Instance.HideTeaser();
+        }
+
+        /// <summary>
+        /// Opens the Reward Center of the best available campaign (with a single mission, it starts that mission directly).
+        /// Reports Skipped when the SDK is not initialized or has nothing to show.
+        /// </summary>
+        public static void ShowRewardCenter (OnComplete onComplete = null)
+        {
+            if (MonetizrInstance.Instance == null)
+            {
+                MonetizrLogger.PrintWarning("ShowRewardCenter skipped - Monetizr SDK has not been initialized.");
+                onComplete?.Invoke(OnCompleteStatus.Skipped);
+                return;
+            }
+
+            MonetizrInstance.Instance.ShowRewardCenter(null, (bool isSkipped) =>
+            {
+                onComplete?.Invoke(isSkipped ? OnCompleteStatus.Skipped : OnCompleteStatus.Completed);
+            });
+        }
+
+        /// <summary>
+        /// Opens the debug panel (API key selection, local data reset). On a device it opens on every 10th call,
+        /// so it can sit behind a hidden button.
+        /// </summary>
+        public static void ShowDebug ()
+        {
+            if (MonetizrInstance.Instance == null)
+            {
+                MonetizrLogger.PrintWarning("ShowDebug skipped - Monetizr SDK has not been initialized.");
+                return;
+            }
+
+            MonetizrInstance.Instance.ShowDebug();
         }
 
         public static void SetGameCoinMaximumReward (RewardType rewardType, ulong maxAmount)
