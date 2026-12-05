@@ -59,14 +59,14 @@ namespace Monetizr.SDK.Campaigns
                 {
                     string allowed_device_id = e.serverSettings.GetParam("allowed_ad_id", "");
 
+                    // Most campaigns have no list: nothing to log. A list holds other people's advertising IDs: not logged.
                     if (allowed_device_id.Length == 0)
                     {
-                        MonetizrLogger.Print($"Campaign {e.id} has no allowed list");
                         return false;
                     }
                     else
                     {
-                        MonetizrLogger.Print($"Campaign {e.id} has allowed list: {allowed_device_id}");
+                        MonetizrLogger.Print($"Campaign {e.id} is only for the advertising IDs on its allowed list.");
 
                         bool isKeyFound = false;
 

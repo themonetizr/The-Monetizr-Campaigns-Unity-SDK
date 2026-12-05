@@ -65,7 +65,7 @@ namespace Monetizr.SDK.Campaigns
                     }
 
                     campaign.serverSettings = ParameterChecker.TEMPORARY_ConvertNewParameters(campaign.serverSettings);                   
-                    ParameterChecker.CheckForMissingParameters(campaign.serverSettings);
+                    ParameterChecker.CheckForMissingParameters(campaign.serverSettings, campaign.id);
                     campaigns[i] = campaign;
 
                 }

@@ -1,7 +1,7 @@
 using Monetizr.SDK.Debug;
 using Monetizr.SDK.Missions;
 using System.Collections.Generic;
-using System.Text;
+using System.Linq;
 
 namespace Monetizr.SDK.Utils
 {
@@ -195,25 +195,14 @@ namespace Monetizr.SDK.Utils
             "site.domain"
         };
 
-        public static void CheckForMissingParameters (SettingsDictionary<string, string> settingsDictionary)
+        public static void CheckForMissingParameters (SettingsDictionary<string, string> settingsDictionary, string campaignId = "")
         {
             if (settingsDictionary == null) return;
 
-            List<string> parameterList = new List<string>(oldParametersList);
-            StringBuilder missingKeys = new StringBuilder();
-
-            foreach (string key in parameterList)
-            {
-                if (!settingsDictionary.ContainsKey(key))
-                {
-                    missingKeys.AppendLine("Parameter: " + key);
-                }
-            }
-
-            if (missingKeys.Length != 0)
-            {
-                MonetizrLogger.Print("Missing Settings: " + "\n\n" + missingKeys);
-            }
+            // One line: most of these settings are optional, and the full list was dozens of lines for every campaign
+            // (the on-screen console showed only its first line, "Missing Settings:").
+            int missing = oldParametersList.Count(key => !settingsDictionary.ContainsKey(key));
+            if (missing > 0) MonetizrLogger.Print($"Campaign {campaignId}: {missing} of {oldParametersList.Count} known settings not set, defaults apply.");
         }
 
         public static SettingsDictionary<string, string> TEMPORARY_ConvertNewParameters (SettingsDictionary<string, string> settingsDictionary)
