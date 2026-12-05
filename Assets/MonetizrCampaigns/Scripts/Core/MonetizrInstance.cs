@@ -770,11 +770,14 @@ namespace Monetizr.SDK.Core
                 return;
             }
 
+            int uiVersion = 4;
+
+            // Counted only when the teaser appears: a call while it was already on screen used to spend amount_of_teasers.
+            if (!Instance.uiController.ShowTeaser(teaserRoot, teaserPosition, UpdateGameUI, uiVersion, campaign)) return;
+
             MonetizrLogger.Print($"Teaser shown {currentAmount}/{serverMaxAmount}");
             Instance.localSettings.GetSetting(campaign.id).amountTeasersShown++;
             Instance.localSettings.SaveData();
-            int uiVersion = 4;
-            Instance.uiController.ShowTeaser(teaserRoot, teaserPosition, UpdateGameUI, uiVersion, campaign);
         }
 
         /// <summary>Games: call <see cref="MonetizrManager.HideTeaser"/>, which also works before the SDK is initialized.</summary>

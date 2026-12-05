@@ -17,7 +17,8 @@ namespace Monetizr.SDK.UI
         {
             Unknown,
             Hidden,
-            Animating,
+            Showing,
+            Hiding,
             Visible
         };
 
@@ -100,14 +101,14 @@ namespace Monetizr.SDK.UI
 
             if (active)
             {
-                if (state != State.Animating && state != State.Visible)
+                if (state != State.Showing && state != State.Hiding && state != State.Visible)
                 {
                     BlockRaycasts(true);
 
                     gameObject.SetActive(true);
                     if (animator) animator.Play("PanelAnimator_Show");
 
-                    state = State.Animating;
+                    state = State.Showing;
                 }
             }
             else if (state != State.Hidden)
@@ -116,11 +117,11 @@ namespace Monetizr.SDK.UI
 
                 Intractable(false);
 
-                if (!immediately && state != State.Animating)
+                if (!immediately && state != State.Showing && state != State.Hiding)
                 {
                     if (animator) animator.Play("PanelAnimator_Hide");
 
-                    state = State.Animating;
+                    state = State.Hiding;
                 }
                 else
                 {
@@ -154,6 +155,18 @@ namespace Monetizr.SDK.UI
         internal bool IsHidden()
         {
             return state == State.Hidden;
+        }
+
+        /// <summary>On screen, or on its way in (show animation).</summary>
+        internal bool IsShowing()
+        {
+            return state == State.Showing || state == State.Visible;
+        }
+
+        /// <summary>On its way out (hide animation). <see cref="SetActive"/> with true is ignored until it ends.</summary>
+        internal bool IsHiding()
+        {
+            return state == State.Hiding;
         }
 
         internal void OnAnimationShow()

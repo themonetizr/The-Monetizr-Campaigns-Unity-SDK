@@ -140,7 +140,9 @@ namespace Monetizr.SDK.UI
             panels.Remove(PanelId.TinyMenuTeaser);
         }
 
-        internal void ShowTeaser(Transform root, Vector2? screenPos, Action UpdateGameUI, int designVersion, ServerCampaign campaign)
+        /// <summary>Shows the teaser for <paramref name="campaign"/>.</summary>
+        /// <returns>True when this call put the teaser on screen: one more impression. False when it was already there.</returns>
+        internal bool ShowTeaser(Transform root, Vector2? screenPos, Action UpdateGameUI, int designVersion, ServerCampaign campaign)
         {
              MonetizrMenuTeaser teaser;     
 
@@ -164,7 +166,12 @@ namespace Monetizr.SDK.UI
                 teaser = panels[PanelId.TinyMenuTeaser] as MonetizrMenuTeaser;
             }
 
-            if (teaser.IsVisible()) return;
+            // On screen, or on its way in: showing it again would only repeat the impression.
+            if (teaser.IsShowing()) return false;
+
+            // On its way out (the menu was hidden and shown again in a row): a show during the hide animation is ignored,
+            // and the teaser ended hidden with the menu open. End this impression now and start a new one.
+            if (teaser.IsHiding()) HideTeaserImmediately();
 
             List<Mission> missionsList = MonetizrInstance.Instance.missionsManager.GetMissionsForRewardCenter(campaign,false);
             Mission m = missionsList[0];
@@ -180,6 +187,7 @@ namespace Monetizr.SDK.UI
 
             if (root == null) teaser.rectTransform.SetAsFirstSibling();
             if (screenPos != null) teaser.rectTransform.anchoredPosition = screenPos.Value;
+            return true;
         }
 
         /// <summary>The campaign the teaser shows, or null when no teaser is visible.</summary>
