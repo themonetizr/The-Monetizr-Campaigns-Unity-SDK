@@ -431,6 +431,7 @@ namespace Monetizr.SDK.Core
             {
                 MonetizrLogger.Print("OnClaimRewardComplete");
                 onComplete?.Invoke(true);
+                UpdateTeaserCampaign();
                 return;
             }
 
@@ -477,6 +478,9 @@ namespace Monetizr.SDK.Core
             onComplete?.Invoke(isSkipped);
             if (updateUI) updateUIDelegate?.Invoke();
 
+            // An endcard that starts by itself is still part of this flow: the teaser waits for it to end.
+            if (missionsManager.FindAutoStartMission(mission) == null) UpdateTeaserCampaign();
+
             if (HasRemainingCampaigns()) return;
 
             // TODO: LEAVE PARAMETER ONLY
@@ -487,6 +491,24 @@ namespace Monetizr.SDK.Core
                 MonetizrLogger.Print("Will restart RequestCampaigns in " + restartDelay + " seconds.");
                 RestartCampaignsFlow(mission, restartDelay);
             }
+        }
+
+        /// <summary>
+        /// When a mission ends its campaign (video claimed, endcard claimed or skipped), the teaser moves to the campaign a
+        /// tap now opens, or goes away. It used to keep the finished brand and its mission count while a tap opened the next
+        /// campaign. Nothing changes while the teaser's campaign still has missions, or when no teaser is visible.
+        /// </summary>
+        private void UpdateTeaserCampaign ()
+        {
+            ServerCampaign shown = uiController?.GetVisibleTeaserCampaign();
+            if (shown == null) return;
+
+            ServerCampaign next = FindBestCampaignToActivate();
+            if (next == shown) return;
+
+            MonetizrLogger.Print($"Teaser: campaign {shown.id} has no mission left, next: {(next != null ? next.id : "none")}.");
+            uiController.HideTeaserImmediately();
+            ShowTeaser();
         }
 
         private async void RestartCampaignsFlow(Mission mission, int delayTime)

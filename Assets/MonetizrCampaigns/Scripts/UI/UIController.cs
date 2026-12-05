@@ -182,6 +182,19 @@ namespace Monetizr.SDK.UI
             if (screenPos != null) teaser.rectTransform.anchoredPosition = screenPos.Value;
         }
 
+        /// <summary>The campaign the teaser shows, or null when no teaser is visible.</summary>
+        internal ServerCampaign GetVisibleTeaserCampaign ()
+        {
+            if (!panels.TryGetValue(PanelId.TinyMenuTeaser, out PanelController teaser) || !teaser.IsVisible()) return null;
+            return teaser.currentMission?.campaign;
+        }
+
+        /// <summary>Hides the teaser without its animation, so it can be shown again right away for another campaign.</summary>
+        internal void HideTeaserImmediately ()
+        {
+            if (panels.TryGetValue(PanelId.TinyMenuTeaser, out PanelController teaser)) teaser.SetActive(false, true);
+        }
+
         internal void HidePanel(PanelId id = PanelId.Unknown)
         {
             if (id == PanelId.Unknown && previousPanel != PanelId.Unknown) id = previousPanel;
