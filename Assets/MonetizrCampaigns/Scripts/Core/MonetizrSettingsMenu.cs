@@ -60,11 +60,15 @@ namespace Monetizr.SDK.Core
             }
         }
 
-        public static void LoadTestSettings ()
+        /// <summary>
+        /// Uses the given key and bundle ID instead of the settings asset. The SDK repository is public, so test keys
+        /// are never stored in it: pass your own, e.g. from an environment variable or a CI secret.
+        /// </summary>
+        public static void LoadTestSettings (string apiKey, string bundleID)
         {
             hasLoadedTestSettings = true;
-            MonetizrSettings.bundleID = "com.monetizr.sample";
-            MonetizrSettings.apiKey = "t_rsNjLXzbaWkJrXdvUVEc4IW2zppWyevl9j_S5Valo";
+            MonetizrSettings.bundleID = bundleID;
+            MonetizrSettings.apiKey = apiKey;
         }
 
         public static MonetizrSettingsMenu Instance
