@@ -9,8 +9,6 @@ using SimpleJSON;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Text;
 using UnityEngine;
 
@@ -38,43 +36,47 @@ namespace Monetizr.SDK.Networking
             return Application.internetReachability != NetworkReachability.NotReachable;
         }
 
-        public static HttpRequestMessage GenerateHttpRequestMessage(string userAgent, string uri, bool isPost = false)
+        /// <summary>
+        /// The headers of every request to the Monetizr API. No value is null (UnityWebRequest refuses null).
+        /// The User-Agent is empty on purpose: the API answers /api/campaigns at once without one, but with any User-Agent
+        /// at all it hangs ~30 s and answers 500 (seen 05/12/2026). UnityWebRequest sends its own User-Agent unless the
+        /// request sets one, and an empty value drops the header. The web view's User-Agent still goes to the ad requests
+        /// (device.ua, VAST macros).
+        /// </summary>
+        internal static List<KeyValuePair<string, string>> GenerateRequestHeaders (string apiKey)
         {
-            var httpMethod = isPost ? HttpMethod.Post : HttpMethod.Get;
-
-            var output = new HttpRequestMessage
+            List<KeyValuePair<string, string>> headers = new List<KeyValuePair<string, string>>
             {
-                Method = httpMethod,
-                RequestUri = new Uri(uri),
-                Headers =
-                {
-                    {"player-id", MonetizrMobileAnalytics.deviceIdentifier},
-                    {"app-bundle-id", MonetizrManager.GetBundleId()},
-                    {"sdk-version", MonetizrSettings.SDKVersion},
-                    {"os-group", AnalyticsUtils.GetOsGroup()},
-                    {"ad-id", MonetizrMobileAnalytics.advertisingID},
-                    {"screen-width", Screen.width.ToString()},
-                    {"screen-height", Screen.height.ToString()},
-                    {"screen-dpi", Screen.dpi.ToString(CultureInfo.InvariantCulture)},
-                    {"device-group",AnalyticsUtils.GetDeviceGroup().ToString().ToLower()},
-                    {"device-memory",SystemInfo.systemMemorySize.ToString()},
-                    {"device-model",MonetizrUtils.EncodeStringIntoAscii(SystemInfo.deviceModel)},
-                    {"device-name",MonetizrUtils.EncodeStringIntoAscii(SystemInfo.deviceName)},
-                    {"internet-connection",GetInternetConnectionType()},
-                    {"local-time-stamp",((DateTimeOffset)DateTime.Now).ToUnixTimeSeconds().ToString()},
-                    {"coppa", MonetizrManager.s_coppa.ToString()},
-                    {"gdpr", MonetizrManager.s_gdpr.ToString()},
-                    {"us_privacy", MonetizrManager.s_us_privacy.ToString()},
-                    {"uoo", MonetizrManager.s_uoo.ToString()},
-                    {"consent", MonetizrManager.s_consent}
-                }
+                Header("player-id", MonetizrMobileAnalytics.deviceIdentifier),
+                Header("app-bundle-id", MonetizrManager.GetBundleId()),
+                Header("sdk-version", MonetizrSettings.SDKVersion),
+                Header("os-group", AnalyticsUtils.GetOsGroup()),
+                Header("ad-id", MonetizrMobileAnalytics.advertisingID),
+                Header("screen-width", Screen.width.ToString()),
+                Header("screen-height", Screen.height.ToString()),
+                Header("screen-dpi", Screen.dpi.ToString(CultureInfo.InvariantCulture)),
+                Header("device-group", AnalyticsUtils.GetDeviceGroup().ToString().ToLower()),
+                Header("device-memory", SystemInfo.systemMemorySize.ToString()),
+                Header("device-model", MonetizrUtils.EncodeStringIntoAscii(SystemInfo.deviceModel)),
+                Header("device-name", MonetizrUtils.EncodeStringIntoAscii(SystemInfo.deviceName)),
+                Header("internet-connection", GetInternetConnectionType()),
+                Header("local-time-stamp", ((DateTimeOffset)DateTime.Now).ToUnixTimeSeconds().ToString()),
+                Header("coppa", MonetizrManager.s_coppa.ToString()),
+                Header("gdpr", MonetizrManager.s_gdpr.ToString()),
+                Header("us_privacy", MonetizrManager.s_us_privacy.ToString()),
+                Header("uoo", MonetizrManager.s_uoo.ToString()),
+                Header("consent", MonetizrManager.s_consent),
+                Header("Authorization", "Bearer " + apiKey),
+                Header("Accept", "application/json"),
+                Header("User-Agent", "")
             };
 
-            output.Headers.Authorization = new AuthenticationHeaderValue("Bearer", MonetizrInstance.Instance.ConnectionsClient.currentApiKey);
-            output.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            if (string.IsNullOrEmpty(userAgent)) return output;
-            output.Headers.Add("User-Agent", userAgent);
-            return output;
+            return headers;
+        }
+
+        private static KeyValuePair<string, string> Header (string name, string value)
+        {
+            return new KeyValuePair<string, string>(name, value ?? "");
         }
 
         public static string BuildEndpointURL (ServerCampaign campaign, string baseUrlOverride = "")

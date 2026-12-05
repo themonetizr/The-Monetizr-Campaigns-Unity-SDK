@@ -1,5 +1,5 @@
+using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http;
 using Monetizr.SDK;
 using Monetizr.SDK.Campaigns;
 using Monetizr.SDK.Core;
@@ -33,9 +33,9 @@ namespace Monetizr.Tests
         [Test]
         public void RequestHeader_UsesTheLoadedBundleID ()
         {
-            HttpRequestMessage request = NetworkingUtils.GenerateHttpRequestMessage("", "https://example.com/");
+            List<KeyValuePair<string, string>> headers = NetworkingUtils.GenerateRequestHeaders("test-api-key");
 
-            Assert.AreEqual("com.test.loaded", request.Headers.GetValues("app-bundle-id").Single());
+            Assert.AreEqual("com.test.loaded", headers.Single(h => h.Key == "app-bundle-id").Value);
         }
 
         [Test]
@@ -43,9 +43,9 @@ namespace Monetizr.Tests
         {
             MonetizrManager.bundleId = "com.test.override";
 
-            HttpRequestMessage request = NetworkingUtils.GenerateHttpRequestMessage("", "https://example.com/");
+            List<KeyValuePair<string, string>> headers = NetworkingUtils.GenerateRequestHeaders("test-api-key");
 
-            Assert.AreEqual("com.test.override", request.Headers.GetValues("app-bundle-id").Single());
+            Assert.AreEqual("com.test.override", headers.Single(h => h.Key == "app-bundle-id").Value);
         }
 
         [Test]

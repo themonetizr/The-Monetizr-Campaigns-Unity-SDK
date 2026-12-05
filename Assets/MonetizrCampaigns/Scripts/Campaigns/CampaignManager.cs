@@ -6,7 +6,6 @@ using Monetizr.SDK.Utils;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http;
 using System.Threading.Tasks;
 using UnityEngine;
 using EventType = Monetizr.SDK.Core.EventType;
@@ -208,8 +207,7 @@ namespace Monetizr.SDK.Campaigns
                 string endpointURL = NetworkingUtils.BuildEndpointURL(campaign, baseUrl);
                 if (string.IsNullOrEmpty(endpointURL)) continue;
 
-                HttpRequestMessage requestMessage = new HttpRequestMessage(HttpMethod.Get, endpointURL);
-                (bool isSuccess, string content) = await MonetizrHttpClient.DownloadUrlAsString(requestMessage);
+                (bool isSuccess, string content) = await MonetizrHttpClient.DownloadUrlAsString(endpointURL);
 
                 if (!isSuccess || string.IsNullOrEmpty(content))
                 {

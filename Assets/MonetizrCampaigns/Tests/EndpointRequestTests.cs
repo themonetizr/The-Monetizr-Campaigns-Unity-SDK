@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Net.Http;
 using System.Threading.Tasks;
 using Monetizr.SDK.Networking;
 using NUnit.Framework;
@@ -14,7 +13,7 @@ namespace Monetizr.Tests
     /// </summary>
     public class EndpointRequestTests
     {
-        private const string UnreachableUrl = "http://127.0.0.1:1/";
+        private const string UnreachableUrl = "https://127.0.0.1:1/";
 
         [SetUp]
         public void SetUp ()
@@ -31,7 +30,7 @@ namespace Monetizr.Tests
         [UnityTest]
         public IEnumerator DownloadUrlAsString_WhenTheEndpointIsUnreachable_ReportsFailure ()
         {
-            Task<(bool isSuccess, string content)> download = MonetizrHttpClient.DownloadUrlAsString(new HttpRequestMessage(HttpMethod.Get, UnreachableUrl));
+            Task<(bool isSuccess, string content)> download = MonetizrHttpClient.DownloadUrlAsString(UnreachableUrl);
 
             float deadline = Time.realtimeSinceStartup + 10f;
             while (!download.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;

@@ -6,9 +6,8 @@ using Monetizr.SDK.Rewards;
 using Monetizr.SDK.Utils;
 using System;
 using System.Collections.Generic;
-using System.Net;
-using System.Net.Http;
-using System.Runtime.CompilerServices;
+using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,8 +16,18 @@ using UnityEngine.Networking;
 
 namespace Monetizr.SDK.Networking
 {
+    /// <summary>
+    /// Requests to the Monetizr API (settings, campaigns, claim, reset) and to the fallback ad endpoints (endpoint, VAST).
+    /// They all go through UnityWebRequest, the platform's own network stack (NSURLSession on iOS), which copes with
+    /// IPv6-only networks, VPN and DNS profiles, and a network that is still coming up when the app starts. The managed
+    /// HttpClient used before did its own DNS and TLS on iOS, and failed there with NameResolutionFailure on some devices.
+    /// Call it from the main thread, like any UnityWebRequest.
+    /// </summary>
     internal class MonetizrHttpClient
     {
+        // The API gives up on a slow request after ~31 s (500) and sometimes answers 200 just past 30 s: wait a bit longer.
+        internal const int DefaultTimeoutSeconds = 40;
+
         public string userAgent;
 
         internal string currentApiKey;
@@ -28,13 +37,15 @@ namespace Monetizr.SDK.Networking
         private string CampaignsApiUrl => _baseApiUrl + "/api/campaigns";
         private string SettingsApiUrl => _baseApiUrl + "/settings";
         private readonly string _baseTestApiUrl = "https://api-test.themonetizr.com";
-        private static readonly HttpClient Client = new HttpClient();
+        private readonly int _timeoutSeconds;
 
-        public MonetizrHttpClient (string apiKey, int timeout = 30)
+        // Requests in progress. Close aborts them (API key change, restart, quit).
+        private static readonly HashSet<UnityWebRequest> PendingRequests = new HashSet<UnityWebRequest>();
+
+        public MonetizrHttpClient (string apiKey, int timeout = DefaultTimeoutSeconds)
         {
-            System.Net.ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls;
             currentApiKey = apiKey;
-            Client.Timeout = TimeSpan.FromSeconds(timeout);
+            _timeoutSeconds = timeout;
         }
 
         internal void SetUserAgent (string _userAgent) 
@@ -49,51 +60,162 @@ namespace Monetizr.SDK.Networking
 
         internal void Close()
         {
-            Client.CancelPendingRequests();
+            foreach (UnityWebRequest request in PendingRequests.ToArray()) request.Abort();
         }
 
-        public static async Task<(bool isSuccess,string content)> DownloadUrlAsString (HttpRequestMessage requestMessage)
+        /// <summary>
+        /// Sends one request. A failed request does not throw: <see cref="ApiResponse.failure"/> says why.
+        /// Throws OperationCanceledException only when <paramref name="ct"/> is cancelled.
+        /// </summary>
+        internal static async Task<ApiResponse> SendAsync (string method, string url, IEnumerable<KeyValuePair<string, string>> headers, string jsonBody, int timeoutSeconds, CancellationToken ct = default)
         {
-            HttpResponseMessage response = null;
-            
+            ct.ThrowIfCancellationRequested();
+            ApiResponse response = new ApiResponse();
+            UnityWebRequest request;
+
             try
             {
-                response = await Client.SendAsync(requestMessage);
+                UploadHandler upload = jsonBody != null ? new UploadHandlerRaw(Encoding.UTF8.GetBytes(jsonBody)) : null;
+                request = new UnityWebRequest(url, method, new DownloadHandlerBuffer(), upload);
             }
             catch (Exception e)
             {
-                MonetizrLogger.PrintError("RequestMessage: " + requestMessage + " / Exception: " + e);
+                response.failure = RequestFailure.Blocked;
+                response.error = e.Message;
+                return response;
+            }
+
+            using (request)
+            {
+                request.timeout = Mathf.Max(1, timeoutSeconds);
+                if (jsonBody != null) request.SetRequestHeader("Content-Type", "application/json; charset=utf-8");
+
+                if (headers != null)
+                {
+                    foreach (KeyValuePair<string, string> header in headers) request.SetRequestHeader(header.Key, header.Value ?? "");
+                }
+
+                UnityWebRequestAsyncOperation operation;
+
+                try
+                {
+                    operation = request.SendWebRequest();
+                }
+                catch (InvalidOperationException e)
+                {
+                    // Plain http while "Allow downloads over HTTP" is off (the Unity 6 default, and ATS on iOS).
+                    response.failure = RequestFailure.Blocked;
+                    response.error = e.Message;
+                    return response;
+                }
+
+                PendingRequests.Add(request);
+                TaskCompletionSource<bool> done = new TaskCompletionSource<bool>();
+                operation.completed += _ => done.TrySetResult(true);
+                if (operation.isDone) done.TrySetResult(true);
+
+                try
+                {
+                    // The token can fire on another thread (CancelAfter): there, only complete the task.
+                    // The request is aborted below, back on the main thread.
+                    using (ct.Register(() => done.TrySetCanceled()))
+                    {
+                        await done.Task;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    request.Abort();
+                    throw new OperationCanceledException(ct);
+                }
+                finally
+                {
+                    PendingRequests.Remove(request);
+                }
+
+                response.statusCode = request.responseCode;
+                response.text = request.downloadHandler?.text ?? "";
+                response.error = request.error ?? "";
+                response.failure = ClassifyFailure(request.result, request.error);
+                return response;
+            }
+        }
+
+        /// <summary>Why a finished UnityWebRequest failed, from its result and error message (the same messages on every platform).</summary>
+        internal static RequestFailure ClassifyFailure (UnityWebRequest.Result result, string error)
+        {
+            switch (result)
+            {
+                case UnityWebRequest.Result.Success:
+                    return RequestFailure.None;
+                case UnityWebRequest.Result.ProtocolError:
+                case UnityWebRequest.Result.DataProcessingError:
+                    return RequestFailure.Http;
+            }
+
+            string message = (error ?? "").ToLowerInvariant();
+            if (message.Contains("resolve")) return RequestFailure.Dns;
+            if (message.Contains("timeout") || message.Contains("timed out")) return RequestFailure.Timeout;
+            if (message.Contains("ssl") || message.Contains("tls") || message.Contains("certificate")) return RequestFailure.Tls;
+            if (message.Contains("abort")) return RequestFailure.Cancelled;
+            return RequestFailure.Connection;
+        }
+
+        private static string Describe (ApiResponse response)
+        {
+            string what = response.failure == RequestFailure.Http ? $"HTTP {response.statusCode}" : $"{response.failure} failure";
+            return string.IsNullOrEmpty(response.error) ? what : $"{what} ({response.error})";
+        }
+
+        // Fallback endpoint URLs carry the device IP and location in their query: keep it out of the logs.
+        private static string WithoutQuery (string url)
+        {
+            int query = url.IndexOf('?');
+            return query < 0 ? url : url.Substring(0, query);
+        }
+
+        /// <summary>GET without the SDK headers (fallback ad endpoints). Returns (false, "") when anything fails.</summary>
+        public static async Task<(bool isSuccess,string content)> DownloadUrlAsString (string url)
+        {
+            ApiResponse response = await SendAsync("GET", url, null, null, DefaultTimeoutSeconds);
+
+            if (!response.IsSuccess)
+            {
+                MonetizrLogger.PrintError($"Request failed: {Describe(response)} - GET {WithoutQuery(url)}");
                 return (false, "");
             }
 
-            string result = await response.Content.ReadAsStringAsync();
-            MonetizrLogger.Print($"Download response is: {result} {response.StatusCode}");
-            if (!response.IsSuccessStatusCode) return (false,"");
-            if (result.Length == 0) return (false,"");
-            return (true, result);
+            MonetizrLogger.Print($"Download response is: {response.text} {response.statusCode}");
+            if (response.text.Length == 0) return (false,"");
+            return (true, response.text);
         }
 
+        /// <summary>
+        /// GET to the Monetizr API. Returns "" when the server answers with an error status.
+        /// Throws <see cref="ApiRequestException"/> when the server could not be reached at all.
+        /// </summary>
         internal async Task<string> GetResponseStringFromUrl (string url)
         {
-            var requestMessage = NetworkingUtils.GenerateHttpRequestMessage(userAgent, url);
-            MonetizrLogger.Print($"Sent request: {requestMessage}");
-            HttpResponseMessage response = await Client.SendAsync(requestMessage);
-            var responseString = await response.Content.ReadAsStringAsync();
-            MonetizrLogger.Print($"Response is: {response.StatusCode}");
-            MonetizrLogger.Print(responseString);
+            MonetizrLogger.Print($"Sent request: GET {url}");
+            float start = Time.realtimeSinceStartup;
+            ApiResponse response = await SendAsync("GET", url, NetworkingUtils.GenerateRequestHeaders(currentApiKey), null, _timeoutSeconds);
+            string seconds = (Time.realtimeSinceStartup - start).ToString("0.0", CultureInfo.InvariantCulture);
 
-            if (!response.IsSuccessStatusCode)
+            if (response.failure != RequestFailure.None && response.failure != RequestFailure.Http)
             {
-                MonetizrLogger.PrintError($"GetStringFromUrl failed with code {response.StatusCode} for {url}");
+                throw new ApiRequestException(response.failure, $"{Describe(response)} after {seconds} s - GET {WithoutQuery(url)} (connection: {NetworkingUtils.GetInternetConnectionType()})");
+            }
+
+            MonetizrLogger.Print($"Response is: {response.statusCode} ({seconds} s)");
+            MonetizrLogger.Print(response.text);
+
+            if (response.failure == RequestFailure.Http)
+            {
+                MonetizrLogger.PrintError($"GetStringFromUrl failed with code {response.statusCode} for {url}");
                 return "";
             }
 
-            if (responseString.Length == 0)
-            {
-                return "";
-            }
-
-            return responseString;
+            return response.text;
         }
 
         public static async Task<byte[]> DownloadAssetData (string url, Action onDownloadFailed = null)
@@ -159,12 +281,11 @@ namespace Monetizr.SDK.Networking
 
         internal async Task ResetCampaign (string campaignId, CancellationToken ct, Action onSuccess = null, Action onFailure = null)
         {
-            HttpRequestMessage requestMessage = NetworkingUtils.GenerateHttpRequestMessage(userAgent, $"{CampaignsApiUrl}/{campaignId}/reset");
-            HttpResponseMessage response = await Client.SendAsync(requestMessage, ct);
-            string s = await response.Content.ReadAsStringAsync();
-            MonetizrLogger.Print($"Reset response: {response.IsSuccessStatusCode} -- {s} -- {response}");
+            string url = $"{CampaignsApiUrl}/{campaignId}/reset";
+            ApiResponse response = await SendAsync("GET", url, NetworkingUtils.GenerateRequestHeaders(currentApiKey), null, _timeoutSeconds, ct);
+            MonetizrLogger.Print($"Reset response: {response.IsSuccess} -- {Describe(response)} -- {response.text}");
 
-            if (response.IsSuccessStatusCode)
+            if (response.IsSuccess)
             {
                 onSuccess?.Invoke();
             }
@@ -176,7 +297,7 @@ namespace Monetizr.SDK.Networking
 
         internal async Task ClaimReward (ServerCampaign challenge, CancellationToken ct, Action onSuccess = null, Action onFailure = null)
         {
-            HttpRequestMessage requestMessage = NetworkingUtils.GenerateHttpRequestMessage(userAgent, $"{CampaignsApiUrl}/{challenge.id}/claim",true);
+            string url = $"{CampaignsApiUrl}/{challenge.id}/claim";
             string content = string.Empty;
 
             if (MonetizrManager.temporaryEmail != null && MonetizrManager.temporaryEmail.Length > 0)
@@ -196,18 +317,16 @@ namespace Monetizr.SDK.Networking
                 MonetizrManager.temporaryEmail = "";
             }
 
-            requestMessage.Content = new StringContent(content, Encoding.UTF8, "application/json");
-            MonetizrLogger.Print($"Request:\n[{requestMessage}] content:\n[{content}]");
-            HttpResponseMessage response = await Client.SendAsync(requestMessage, ct);
-            string s = await response.Content.ReadAsStringAsync();
-            MonetizrLogger.Print($"Response: {response.IsSuccessStatusCode} -- {s} -- {response}");
-
-            if (response.IsSuccessStatusCode)
+            MonetizrLogger.Print($"Request: POST {url} content:\n[{content}]");
+            ApiResponse response = await SendAsync("POST", url, NetworkingUtils.GenerateRequestHeaders(currentApiKey), content, _timeoutSeconds, ct);
+            if (response.IsSuccess)
             {
+                MonetizrLogger.Print($"Response: {response.statusCode} -- {response.text}");
                 onSuccess?.Invoke();
             }
             else
             {
+                MonetizrLogger.PrintError($"Claim failed: {Describe(response)} -- {response.text}");
                 onFailure?.Invoke();
             }
         }
@@ -220,27 +339,18 @@ namespace Monetizr.SDK.Networking
                 return null;
             }
 
-            try
-            {
-                Client.Timeout = TimeSpan.FromMilliseconds(timeoutMs);
-                MonetizrLogger.Print($"VastDownloader - Downloading VAST from: {vastUrl}");
-                var response = await Client.GetAsync(vastUrl);
+            // Its own timeout: this used to change the timeout of the HttpClient shared with every API request.
+            MonetizrLogger.Print($"VastDownloader - Downloading VAST from: {vastUrl}");
+            ApiResponse response = await SendAsync("GET", vastUrl, null, null, Mathf.CeilToInt(timeoutMs / 1000f));
 
-                if (!response.IsSuccessStatusCode)
-                {
-                    MonetizrLogger.Print($"VastDownloader - Failed to download VAST. HTTP {response.StatusCode}");
-                    return null;
-                }
-
-                string vastXml = await response.Content.ReadAsStringAsync();
-                MonetizrLogger.Print($"VastDownloader - VAST XML: " + vastXml);
-                return vastXml;
-            }
-            catch (Exception ex)
+            if (!response.IsSuccess)
             {
-                MonetizrLogger.Print($"VastDownloader - Exception: {ex.Message}");
+                MonetizrLogger.Print($"VastDownloader - Failed to download VAST: {Describe(response)}");
                 return null;
             }
+
+            MonetizrLogger.Print($"VastDownloader - VAST XML: " + response.text);
+            return response.text;
         }
 
     }

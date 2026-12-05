@@ -58,7 +58,8 @@ namespace Monetizr.Tests
 
         /// <summary>
         /// Gives a bare instance the HTTP client that request headers and URL macros read. It sends nothing by itself.
-        /// Pass an unreachable <paramref name="baseApiUrl"/> (e.g. http://127.0.0.1:1) when the test makes the SDK call its API.
+        /// Pass an unreachable <paramref name="baseApiUrl"/> (e.g. https://127.0.0.1:1) when the test makes the SDK call its API.
+        /// Use https: Unity 6 refuses plain http by default.
         /// </summary>
         public static MonetizrHttpClient AddConnectionsClient (MonetizrInstance instance, string apiKey = "test-api-key", string baseApiUrl = null)
         {

@@ -14,7 +14,7 @@ namespace Monetizr.Tests
     /// </summary>
     public class CampaignRequestTests
     {
-        private const string UnreachableApi = "http://127.0.0.1:1";
+        private const string UnreachableApi = "https://127.0.0.1:1";
 
         [SetUp]
         public void SetUp ()
