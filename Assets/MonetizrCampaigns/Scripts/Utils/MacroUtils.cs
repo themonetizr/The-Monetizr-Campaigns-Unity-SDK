@@ -127,15 +127,19 @@ namespace Monetizr.SDK.Utils
             }
         }
 
-        private static string GetDeviceMake ()
+        /// <summary>
+        /// The manufacturer ("samsung", "Apple"), or "" when unknown. Never SystemInfo.deviceName: that is the name the owner
+        /// gave the device, often with their own name in it.
+        /// </summary>
+        internal static string GetDeviceMake ()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            try { using (var b = new AndroidJavaClass("android.os.Build")) return b.GetStatic<string>("MANUFACTURER"); }
-            catch { return SystemInfo.deviceName; }
+            try { using (var b = new AndroidJavaClass("android.os.Build")) return b.GetStatic<string>("MANUFACTURER") ?? ""; }
+            catch { return ""; }
 #elif UNITY_IOS && !UNITY_EDITOR
             return "Apple";
 #else
-            return SystemInfo.deviceName;
+            return "";
 #endif
         }
     }

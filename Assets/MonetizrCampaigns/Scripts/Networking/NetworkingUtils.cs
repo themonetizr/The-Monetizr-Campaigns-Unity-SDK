@@ -128,10 +128,13 @@ namespace Monetizr.SDK.Networking
             Ensure("app.bundle", MonetizrSettings.bundleID);
             Ensure("app.name", Application.productName);
             Ensure("device.model", SystemInfo.deviceModel);
-            Ensure("device.make", SystemInfo.deviceName);
+            Ensure("device.make", MacroUtils.GetDeviceMake());
             Ensure("device.os", Application.platform.ToString());
             Ensure("device.osv", SystemInfo.operatingSystem);
-            Ensure("device.ifa", MonetizrMobileAnalytics.advertisingID);
+
+            // Always the advertising ID the game gave (zeros when the player denied tracking), never the server's value:
+            // the server fills "device.ifa" with the SDK's player id, which must not reach an ad partner as an IFA.
+            resolvedParams["device.ifa"] = MonetizrMobileAnalytics.advertisingID ?? "";
             Ensure("device.ua", MonetizrInstance.Instance.ConnectionsClient.userAgent);
             Ensure("site.domain", Application.identifier);
             Ensure("site.page", $"https://{Application.identifier}");

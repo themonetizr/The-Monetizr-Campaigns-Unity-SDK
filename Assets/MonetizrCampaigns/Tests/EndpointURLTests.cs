@@ -1,9 +1,11 @@
+using System;
 using System.Linq;
 using Monetizr.SDK;
 using Monetizr.SDK.Analytics;
 using Monetizr.SDK.Campaigns;
 using Monetizr.SDK.Networking;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Monetizr.Tests
 {
@@ -77,6 +79,51 @@ namespace Monetizr.Tests
             string url = NetworkingUtils.BuildEndpointURL(campaign, "https://ssp.example.com/vast?isp=[ISP]");
 
             StringAssert.StartsWith("https://ssp.example.com/vast?isp=Some%20ISP&", url);
+        }
+
+        // The server copies the SDK's player-id header into endpoint_params "device.ifa" (seen in the key sweep, 05/12/2026).
+        private const string PlayerIdFromServer = "0123456789abcdef0123456789abcdef";
+
+        [Test]
+        public void DeviceIfa_IsTheAdvertisingId_NotTheIdTheServerSends ()
+        {
+            MonetizrMobileAnalytics.advertisingID = "ad-id-1";
+            ServerCampaign campaign = TestUtils.CreateCampaignWithSettings("c1", ("endpoint_params", "{\"device.ifa\":\"" + PlayerIdFromServer + "\"}"));
+
+            string url = NetworkingUtils.BuildEndpointURL(campaign, "https://ssp.example.com/vast");
+
+            Assert.AreEqual("ad-id-1", QueryValue(url, "device.ifa"), url);
+        }
+
+        [Test]
+        public void DeviceIfa_IsEmptyWithoutAnAdvertisingId ()
+        {
+            MonetizrMobileAnalytics.advertisingID = "";
+            ServerCampaign campaign = TestUtils.CreateCampaignWithSettings("c1", ("endpoint_params", "{\"device.ifa\":\"" + PlayerIdFromServer + "\"}"));
+
+            string url = NetworkingUtils.BuildEndpointURL(campaign, "https://ssp.example.com/vast");
+
+            Assert.AreEqual("", QueryValue(url, "device.ifa"), url);
+        }
+
+        [Test]
+        public void DeviceMake_IsNotTheDeviceName ()
+        {
+            // The device name is the one the owner gave the phone ("Ana's Galaxy"); OpenRTB's make is the manufacturer.
+            string url = NetworkingUtils.BuildEndpointURL(TestUtils.CreateCampaignWithSettings("c1"), "https://ssp.example.com/vast");
+
+            Assert.AreNotEqual(SystemInfo.deviceName, QueryValue(url, "device.make"), url);
+        }
+
+        private static string QueryValue (string url, string key)
+        {
+            foreach (string pair in url.Substring(url.IndexOf('?') + 1).Split('&'))
+            {
+                int equals = pair.IndexOf('=');
+                if (equals > 0 && Uri.UnescapeDataString(pair.Substring(0, equals)) == key) return Uri.UnescapeDataString(pair.Substring(equals + 1));
+            }
+
+            return null;
         }
     }
 }
