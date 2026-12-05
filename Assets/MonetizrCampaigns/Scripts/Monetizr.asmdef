@@ -2,7 +2,6 @@
     "name": "Monetizr.SDK",
     "rootNamespace": "",
     "references": [
-        "Mixpanel",
         "UniWebView-CSharp"
     ],
     "includePlatforms": [],
