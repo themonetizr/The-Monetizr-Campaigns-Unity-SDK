@@ -48,7 +48,7 @@ namespace Monetizr.SDK.UI
             Moving
         }
 
-        private State state = State.Idle;
+        private State surveyState = State.Idle;
         private float progress = 0.0f;
 
         [Serializable]
@@ -340,7 +340,7 @@ namespace Monetizr.SDK.UI
 
             contentRoot.sizeDelta = new Vector2(width, height);
 
-            state = State.Idle;
+            surveyState = State.Idle;
 
             float step = 1.0f / (currentSurvey.activeQuestionsAmount);
 
@@ -417,7 +417,7 @@ namespace Monetizr.SDK.UI
 
         public void OnBackButton()
         {
-            if (state == State.Moving)
+            if (surveyState == State.Moving)
                 return;
 
             if (currentQuestion.previousQuestion == null)
@@ -425,7 +425,7 @@ namespace Monetizr.SDK.UI
 
             nextQuestion = currentQuestion.previousQuestion;
 
-            state = State.Moving;
+            surveyState = State.Moving;
 
             progress = 0.0f;
 
@@ -433,7 +433,7 @@ namespace Monetizr.SDK.UI
 
         public void OnNextButton()
         {
-            if (state == State.Moving) return;
+            if (surveyState == State.Moving) return;
 
             if (currentQuestion.nextQuestion == null)
             {
@@ -443,7 +443,7 @@ namespace Monetizr.SDK.UI
 
             nextQuestion = currentQuestion.nextQuestion;
 
-            state = State.Moving;
+            surveyState = State.Moving;
 
             progress = 0.0f;
         }
@@ -523,7 +523,7 @@ namespace Monetizr.SDK.UI
         public void Update()
         {
 
-            if (state != State.Moving)
+            if (surveyState != State.Moving)
                 return;
 
             progress += Time.deltaTime / 0.4f;
@@ -541,7 +541,7 @@ namespace Monetizr.SDK.UI
             {
                 progress = 0;
                 scrollNormalizedPosition = p2;
-                state = State.Idle;
+                surveyState = State.Idle;
                 currentQuestion = nextQuestion;
 
                 UpdateButtons();
