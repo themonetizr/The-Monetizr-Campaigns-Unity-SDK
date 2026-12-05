@@ -9,7 +9,8 @@ namespace Monetizr.Tests
 {
     /// <summary>
     /// The campaign request at startup. Without network (or with the API down) it must still finish: report "no campaigns"
-    /// and call the game's onRequestComplete, instead of throwing out of an async void method.
+    /// and call the game's onRequestComplete, instead of throwing out of an async void method. After a network failure it
+    /// tries again a few times within seconds, before leaving it to the periodic request.
     /// The API address is a closed local port, so nothing leaves the machine.
     /// </summary>
     public class CampaignRequestTests
@@ -64,6 +65,50 @@ namespace Monetizr.Tests
             Assert.IsFalse(older.IsFaulted || newer.IsFaulted);
             Assert.AreEqual(0, olderCalls, "The replaced request should not report.");
             Assert.AreEqual(1, newerCalls);
+        }
+
+        [UnityTest]
+        public IEnumerator RequestCampaigns_AfterANetworkFailure_TriesAgainSoonThenLeavesItToThePeriodicRequest ()
+        {
+            // A device whose network is still coming up at launch used to wait 5 minutes (requestCampaignTime) for campaigns.
+            MonetizrInstance instance = TestManager.CreateBareMonetizrInstance();
+            TestManager.AddConnectionsClient(instance, baseApiUrl: UnreachableApi);
+            instance.networkRetryDelays = new[] { 0.2f, 0.2f };
+            int completeCalls = 0;
+
+            instance.RequestCampaignsAsync(() => completeCalls++);
+
+            // The first failure reports at once, then each quick retry reports again.
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (completeCalls < 3 && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.AreEqual(3, completeCalls, "Expected the first request and 2 quick retries.");
+
+            float settle = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < settle) yield return null;
+            Assert.AreEqual(3, completeCalls, "No quick retry after the last delay.");
+        }
+
+        [UnityTest]
+        public IEnumerator RequestCampaigns_ANewerRequestDropsThePendingRetry ()
+        {
+            // An API key change while a retry is waiting: the retry of the old request must not run on top of the new one.
+            MonetizrInstance instance = TestManager.CreateBareMonetizrInstance();
+            TestManager.AddConnectionsClient(instance, baseApiUrl: UnreachableApi);
+            instance.networkRetryDelays = new[] { 0.5f };
+            int olderCalls = 0, newerCalls = 0;
+
+            Task older = instance.RequestCampaignsAsync(() => olderCalls++);
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (!older.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.AreEqual(1, olderCalls);
+
+            Task newer = instance.RequestCampaignsAsync(() => newerCalls++);
+            while (!newer.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+
+            float settle = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < settle) yield return null;
+            Assert.AreEqual(1, olderCalls, "The retry of the replaced request should have been dropped.");
+            Assert.AreEqual(1, newerCalls, "The newer request has no retry left (one delay, already used).");
         }
     }
 }

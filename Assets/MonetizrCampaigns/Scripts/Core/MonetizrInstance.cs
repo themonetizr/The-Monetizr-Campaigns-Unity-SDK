@@ -48,6 +48,14 @@ namespace Monetizr.SDK.Core
         private int campaignRequestId = 0;
         private bool isRequestingCampaigns = false;
 
+        /// <summary>
+        /// Seconds to wait before asking again when a campaign request fails for a network reason (DNS, connection, TLS,
+        /// timeout), so a device whose network is still coming up at launch gets its campaigns within seconds. After the
+        /// last one, only the periodic request (MonetizrSettings.requestCampaignTime) remains.
+        /// </summary>
+        internal float[] networkRetryDelays = { 5f, 15f, 60f };
+        private int networkRetryCount = 0;
+
         private void Awake ()
         {
             Instance = this;
@@ -140,6 +148,7 @@ namespace Monetizr.SDK.Core
             int requestId = ++campaignRequestId;
             isRequestingCampaigns = true;
             List<ServerCampaign> received;
+            RequestFailure failure = RequestFailure.None;
 
             try
             {
@@ -152,6 +161,7 @@ namespace Monetizr.SDK.Core
             }
             catch (Exception e)
             {
+                failure = (e as ApiRequestException)?.failure ?? RequestFailure.None;
                 MonetizrLogger.PrintError($"Campaign request failed: {e.Message}", true);
                 received = new List<ServerCampaign>();
             }
@@ -165,6 +175,15 @@ namespace Monetizr.SDK.Core
 
             isRequestingCampaigns = false;
             campaigns = received ?? new List<ServerCampaign>();
+
+            if (ApiResponse.IsNetworkFailure(failure))
+            {
+                ScheduleNetworkRetry(requestId, onRequestComplete);
+            }
+            else
+            {
+                networkRetryCount = 0;
+            }
 
             if (campaigns.Count <= 0)
             {
@@ -180,6 +199,30 @@ namespace Monetizr.SDK.Core
             MonetizrLogger.Print($"Monetizr SDK initialized with {campaigns.Count} campaigns.");
             _isActive = true;
             onRequestComplete?.Invoke();
+        }
+
+        private void ScheduleNetworkRetry (int failedRequestId, Action onRequestComplete)
+        {
+            if (networkRetryCount >= networkRetryDelays.Length)
+            {
+                MonetizrLogger.Print($"No quick retry left: the next campaign request is the periodic one ({MonetizrSettings.requestCampaignTime} s).");
+                return;
+            }
+
+            float delay = networkRetryDelays[networkRetryCount++];
+            MonetizrLogger.Print($"Campaign request will be retried in {delay} s ({networkRetryCount}/{networkRetryDelays.Length}).");
+            StartCoroutine(RetryCampaignRequest(delay, failedRequestId, onRequestComplete));
+        }
+
+        private IEnumerator RetryCampaignRequest (float delay, int failedRequestId, Action onRequestComplete)
+        {
+            // Realtime: a paused game (timeScale 0) must not hold it back.
+            yield return new WaitForSecondsRealtime(delay);
+
+            // A newer request (API key change, restart, periodic request) already replaced the one that failed.
+            if (failedRequestId != campaignRequestId || isRequestingCampaigns || campaigns.Count > 0) yield break;
+
+            RequestCampaigns(onRequestComplete);
         }
 
         private async void SetupLocalTestingCampaign(Action onRequestComplete)
@@ -934,6 +977,7 @@ namespace Monetizr.SDK.Core
         internal void RestartClient()
         {
             MonetizrLogger.Print("Restarting Client.");
+            networkRetryCount = 0;
             ConnectionsClient.Close();
             ConnectionsClient = new MonetizrHttpClient(ConnectionsClient.currentApiKey);
             RequestCampaigns();
