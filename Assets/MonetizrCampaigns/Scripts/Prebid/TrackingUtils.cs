@@ -1,12 +1,9 @@
-using Monetizr.SDK.Core;
 using Monetizr.SDK.Debug;
 using Monetizr.SDK.Networking;
 using SimpleJSON;
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.Networking;
+using System.Threading.Tasks;
 
 namespace Monetizr.SDK.Prebid
 {
@@ -35,21 +32,21 @@ namespace Monetizr.SDK.Prebid
                 if (string.IsNullOrEmpty(url)) continue;
 
                 MonetizrLogger.Print("Firing tracker: " + NetworkingUtils.WithoutQuery(url));
-                MonetizrInstance.Instance.StartCoroutine(Fire(url));
+                _ = Fire(url);
             }
         }
 
-        private static IEnumerator Fire(string url)
-        {
-            using (UnityWebRequest request = UnityWebRequest.Get(url))
-            {
-                request.downloadHandler = new DownloadHandlerBuffer();
-                yield return request.SendWebRequest();
+        private const int TrackerTimeoutSeconds = 10;
 
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    MonetizrLogger.PrintWarning("Tracker failed: " + request.error + " (" + NetworkingUtils.WithoutQuery(url) + ")");
-                }
+        // Through SendAsync, which never throws: trackers come from the ad response, and a plain http one (refused on
+        // devices: Unity 6 default, ATS on iOS) or a malformed one used to throw inside the tracker's coroutine.
+        private static async Task Fire(string url)
+        {
+            ApiResponse response = await MonetizrHttpClient.SendAsync("GET", url, null, null, TrackerTimeoutSeconds);
+
+            if (!response.IsSuccess)
+            {
+                MonetizrLogger.PrintWarning($"Tracker failed: {response.failure} {response.error} ({NetworkingUtils.WithoutQuery(url)})");
             }
         }
 
