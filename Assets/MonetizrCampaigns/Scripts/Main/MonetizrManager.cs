@@ -33,6 +33,12 @@ namespace Monetizr.SDK
         internal static Vector2? teaserPosition;
         internal static Transform teaserRoot;
 
+        /// <summary>The bundle ID the SDK reports: the game's <see cref="bundleId"/> override if set, else the one loaded with the API key.</summary>
+        internal static string GetBundleId ()
+        {
+            return !string.IsNullOrEmpty(bundleId) ? bundleId : MonetizrSettings.bundleID;
+        }
+
         public static void EnableLogger ()
         {
             MonetizrLogger.isEnabled = true;

@@ -19,7 +19,7 @@ namespace Monetizr.SDK.VAST
 
             Dictionary<string, Func<string>> urlModifiers = new Dictionary<string, Func<string>>()
             {
-                {"APPBUNDLE", () => _serverCampaign.serverSettings.GetParam("app.bundleid",MonetizrManager.bundleId) },
+                {"APPBUNDLE", () => _serverCampaign.serverSettings.GetParam("app.bundleid",MonetizrManager.GetBundleId()) },
                 {"STOREID", () => _serverCampaign.serverSettings.GetParam("app.storeid","-1") },
                 {"STOREURL", () => _serverCampaign.serverSettings.GetParam("app.storeurl","-1") },
                 {"ADTYPE", () =>  _serverCampaign.serverSettings.GetParam("app.adtype","Video") },

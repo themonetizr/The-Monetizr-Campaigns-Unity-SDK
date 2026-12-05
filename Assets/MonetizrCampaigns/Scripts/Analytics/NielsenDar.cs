@@ -58,7 +58,7 @@ namespace Monetizr.SDK.Analytics
                     { "${USER_AGENT}", (AdPlacement at) => userAgent },
                     { "${DEVICE_IP}", (AdPlacement at) => serverCampaign.device_ip },
                     { "${DEVICE_OS}", GetDeviceOs },
-                    { "${APPBUNDLE}", (AdPlacement at) => MonetizrManager.bundleId },
+                    { "${APPBUNDLE}", (AdPlacement at) => MonetizrManager.GetBundleId() },
                     { "${STOREID}", (AdPlacement at) => serverCampaign.serverSettings.GetParam("app.storeid") },
                     { "${STOREURL}", (AdPlacement at) => serverCampaign.serverSettings.GetParam("app.storeurl") },
                     { "${APPNAME}", (AdPlacement at) => serverCampaign.serverSettings.GetParam("app.name") },

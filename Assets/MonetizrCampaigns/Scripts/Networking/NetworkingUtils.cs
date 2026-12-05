@@ -49,7 +49,7 @@ namespace Monetizr.SDK.Networking
                 Headers =
                 {
                     {"player-id", MonetizrMobileAnalytics.deviceIdentifier},
-                    {"app-bundle-id", MonetizrManager.bundleId},
+                    {"app-bundle-id", MonetizrManager.GetBundleId()},
                     {"sdk-version", MonetizrSettings.SDKVersion},
                     {"os-group", AnalyticsUtils.GetOsGroup()},
                     {"ad-id", MonetizrMobileAnalytics.advertisingID},
