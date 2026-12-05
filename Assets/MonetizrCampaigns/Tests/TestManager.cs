@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Monetizr.SDK;
 using Monetizr.SDK.Analytics;
@@ -10,13 +11,16 @@ using UnityEngine;
 namespace Monetizr.Tests
 {
     /// <summary>
-    /// Saves the SDK's static state, and the PlayerPrefs the SDK reads, before a test and restores them after it.
-    /// Tests never need a real API key and never overwrite the keys of the project that runs them.
+    /// Saves the SDK's static state, and the PlayerPrefs the SDK reads and writes, before a test and restores them after it.
+    /// Tests never need a real API key and never overwrite the keys or the saved missions of the project that runs them.
     /// Call <see cref="Begin"/> in [SetUp] and <see cref="End"/> in [TearDown].
     /// </summary>
     internal static class TestManager
     {
         private static readonly string[] PlayerPrefsKeys = { "Debug_MonetizrAPIKey", "Debug_MonetizrBundleID" };
+
+        // Saved missions and campaign settings (MissionsSerializeManager, LocalSettingsManager): mission tests write them.
+        private static readonly string[] SavedDataKeys = { "missions", "campaigns" };
 
         private static Snapshot snapshot;
 
@@ -131,7 +135,7 @@ namespace Monetizr.Tests
                     devKeyNames = DebugSettings.devKeyNames,
                 };
 
-                foreach (string key in PlayerPrefsKeys)
+                foreach (string key in PlayerPrefsKeys.Concat(SavedDataKeys))
                 {
                     s.playerPrefs[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetString(key) : null;
                 }

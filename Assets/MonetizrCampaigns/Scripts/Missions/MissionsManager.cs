@@ -200,9 +200,9 @@ namespace Monetizr.SDK.Missions
         internal Action ClaimAction(Mission m, Action<bool> __onComplete, Action updateUIDelegate)
         {
             var onComplete = __onComplete;
-            var nextMission = missions.Find(_m => m.serverId == _m.autoStartAfter);
+            var nextMission = FindAutoStartMission(m);
 
-            if (nextMission != null && nextMission != m)
+            if (nextMission != null)
             {
                 onComplete = (bool skipped) =>
                 {
@@ -223,6 +223,20 @@ namespace Monetizr.SDK.Missions
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The mission that starts by itself when <paramref name="finished"/> completes (its auto_start_after), or null.
+        /// Only a mission of the same campaign, not claimed yet: every campaign numbers its missions from the server
+        /// (1, 2...), and the id alone picked the first match among all campaigns, so one brand's video opened another
+        /// brand's endcard, even one already paid.
+        /// </summary>
+        internal Mission FindAutoStartMission (Mission finished)
+        {
+            return missions.Find(m => m != finished &&
+                                      m.campaignId == finished.campaignId &&
+                                      m.autoStartAfter == finished.serverId &&
+                                      m.isClaimed != ClaimState.Claimed);
         }
 
         internal Action MutiplyRewardClaimAction(Mission m, Action<bool> onComplete, Action updateUIDelegate)
@@ -610,7 +624,7 @@ namespace Monetizr.SDK.Missions
 
                 MonetizrLogger.Print($"-----Updating activity for {m.serverId} has {hasActivateAfter} {m.isDeactivatedByCondition}");
 
-                if (hasActivateAfter && m.activateAfter.FindIndex(_id => _id == m.serverId) > 0)
+                if (hasActivateAfter && m.activateAfter.Contains(m.serverId))
                 {
                     MonetizrLogger.PrintWarning($"Mission id {m.serverId} activate after itself!");
                     hasActivateAfter = false;
@@ -640,7 +654,8 @@ namespace Monetizr.SDK.Missions
 
                 foreach (var id in m.activateAfter)
                 {
-                    Mission _m = missions.Find(x => x.serverId == id);
+                    // Same campaign only: every campaign numbers its missions from the server (1, 2...).
+                    Mission _m = missions.Find(x => x.campaignId == m.campaignId && x.serverId == id);
 
                     if (_m != null && _m.isClaimed != ClaimState.Claimed)
                     {

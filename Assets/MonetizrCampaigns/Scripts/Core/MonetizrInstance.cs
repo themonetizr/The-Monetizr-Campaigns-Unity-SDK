@@ -434,6 +434,15 @@ namespace Monetizr.SDK.Core
                 return;
             }
 
+            // A mission pays once. Nothing should run a claimed mission again, but when something does (an endcard chained
+            // from another campaign used to), it gets no congrats and no second reward; the flow that started it goes on.
+            if (mission.isClaimed == ClaimState.Claimed)
+            {
+                MonetizrLogger.PrintWarning($"Mission {mission.serverId} of campaign {mission.campaignId} is already claimed: no reward this time.");
+                onComplete?.Invoke(isSkipped);
+                return;
+            }
+
             MonetizrLogger.Print($"OnClaimRewardComplete for {mission.serverId}");
             MonetizrLogger.Print("HasCongrats: " + mission.hasCongrats);
 
