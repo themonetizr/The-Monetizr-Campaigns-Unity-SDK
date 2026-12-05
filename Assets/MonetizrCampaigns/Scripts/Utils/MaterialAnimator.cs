@@ -13,6 +13,7 @@ namespace Monetizr.SDK.Utils
         private readonly Vector2 _endOffset = new Vector2(-1, 0);
         private float _t = 0;
         private bool _isShown = false;
+        private Material _materialInstance;
 
         public void StartAnimation()
         {
@@ -35,7 +36,26 @@ namespace Monetizr.SDK.Utils
 
             var v = Vector2.Lerp(_startOffset, _endOffset, _t);
 
-            image.material.SetTextureOffset("_DetailTex", v);
+            GetMaterialInstance().SetTextureOffset("_DetailTex", v);
+        }
+
+        // A UI Image shares its material with the asset (MonetizrTeaser.mat): animating it directly changed the asset
+        // on disk in the Editor and every other image using it. Animate a copy instead.
+        private Material GetMaterialInstance()
+        {
+            if (_materialInstance == null || image.material != _materialInstance)
+            {
+                if (_materialInstance != null) Destroy(_materialInstance);
+                _materialInstance = new Material(image.material);
+                image.material = _materialInstance;
+            }
+
+            return _materialInstance;
+        }
+
+        private void OnDestroy()
+        {
+            if (_materialInstance != null) Destroy(_materialInstance);
         }
 
     }
