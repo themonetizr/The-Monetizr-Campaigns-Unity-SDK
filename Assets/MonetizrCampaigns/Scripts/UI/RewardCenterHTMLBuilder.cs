@@ -7,70 +7,73 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-public static class RewardCenterHTMLBuilder
+namespace Monetizr.SDK.UI
 {
-    [Serializable]
-    private class RewardCenterModel
+    internal static class RewardCenterHTMLBuilder
     {
-        public string campaignId;
-        public List<MissionEntry> missions = new List<MissionEntry>();
-    }
-
-    [Serializable]
-    private class MissionEntry
-    {
-        public int serverId;
-        public string type;
-    }
-
-    public static string BuildHTML (ServerCampaign campaign, string htmlTemplateIndexPath)
-    {
-        if (campaign == null)
+        [Serializable]
+        private class RewardCenterModel
         {
-            MonetizrLogger.PrintError($"Campaign is null.");
-            return null;
+            public string campaignId;
+            public List<MissionEntry> missions = new List<MissionEntry>();
         }
 
-        if (string.IsNullOrEmpty(htmlTemplateIndexPath))
+        [Serializable]
+        private class MissionEntry
         {
-            MonetizrLogger.PrintError($"HTML Template is null.");
-            return null;
+            public int serverId;
+            public string type;
         }
 
-        if (!File.Exists(htmlTemplateIndexPath))
+        internal static string BuildHTML (ServerCampaign campaign, string htmlTemplateIndexPath)
         {
-            MonetizrLogger.PrintError($"Index.html not found: {htmlTemplateIndexPath}");
-            return null;
-        }
-
-        List<Mission> missions = MonetizrInstance.Instance.missionsManager.GetAllMissions(campaign);
-        if (missions == null) missions = new List<Mission>();
-
-        RewardCenterModel model = new RewardCenterModel { campaignId = campaign.id };
-        foreach (Mission m in missions)
-        {
-            model.missions.Add(new MissionEntry
+            if (campaign == null)
             {
-                serverId = m.serverId,
-                type = m.type.ToString()
-            });
+                MonetizrLogger.PrintError($"Campaign is null.");
+                return null;
+            }
+
+            if (string.IsNullOrEmpty(htmlTemplateIndexPath))
+            {
+                MonetizrLogger.PrintError($"HTML Template is null.");
+                return null;
+            }
+
+            if (!File.Exists(htmlTemplateIndexPath))
+            {
+                MonetizrLogger.PrintError($"Index.html not found: {htmlTemplateIndexPath}");
+                return null;
+            }
+
+            List<Mission> missions = MonetizrInstance.Instance.missionsManager.GetAllMissions(campaign);
+            if (missions == null) missions = new List<Mission>();
+
+            RewardCenterModel model = new RewardCenterModel { campaignId = campaign.id };
+            foreach (Mission m in missions)
+            {
+                model.missions.Add(new MissionEntry
+                {
+                    serverId = m.serverId,
+                    type = m.type.ToString()
+                });
+            }
+
+            string modelJson = JsonUtility.ToJson(model);
+            string html = File.ReadAllText(htmlTemplateIndexPath);
+            const string placeholder = "${MNTZR_MODEL_JSON}";
+
+            if (!html.Contains(placeholder))
+            {
+                MonetizrLogger.PrintError($"RewardCenterHTMLBuilder: placeholder {placeholder} not found in template. Add it to index.html.");
+                return null;
+            }
+
+            // Write next to the template (so relative asset paths still resolve) instead of overwriting it:
+            // the extracted template stays cached, and overwriting it removes the placeholder for the next build.
+            string runtimeIndexPath = Path.Combine(Path.GetDirectoryName(htmlTemplateIndexPath), "index_runtime.html");
+            html = html.Replace(placeholder, modelJson);
+            File.WriteAllText(runtimeIndexPath, html);
+            return runtimeIndexPath;
         }
-
-        string modelJson = JsonUtility.ToJson(model);
-        string html = File.ReadAllText(htmlTemplateIndexPath);
-        const string placeholder = "${MNTZR_MODEL_JSON}";
-
-        if (!html.Contains(placeholder))
-        {
-            MonetizrLogger.PrintError($"RewardCenterHTMLBuilder: placeholder {placeholder} not found in template. Add it to index.html.");
-            return null;
-        }
-
-        // Write next to the template (so relative asset paths still resolve) instead of overwriting it:
-        // the extracted template stays cached, and overwriting it removes the placeholder for the next build.
-        string runtimeIndexPath = Path.Combine(Path.GetDirectoryName(htmlTemplateIndexPath), "index_runtime.html");
-        html = html.Replace(placeholder, modelJson);
-        File.WriteAllText(runtimeIndexPath, html);
-        return runtimeIndexPath;
     }
 }
