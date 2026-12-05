@@ -63,6 +63,7 @@ namespace Monetizr.SDK.Networking
             catch (Exception e)
             {
                 MonetizrLogger.PrintError("RequestMessage: " + requestMessage + " / Exception: " + e);
+                return (false, "");
             }
 
             string result = await response.Content.ReadAsStringAsync();
