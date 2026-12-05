@@ -405,11 +405,7 @@ namespace Monetizr.SDK.Campaigns
                         break;
 
                     case "html":
-                        asset.fpath = MonetizrUtils.ConvertCreativeToFname(asset.url);
-                        asset.fname = "video";
-                        asset.fext = MonetizrUtils.ConvertCreativeToExt("", asset.url);
-                        asset.mainAssetName = $"index.html";
-                        await PreloadAssetToCache(asset, AssetsType.Html5PathString, true);
+                        await PreloadHtmlAsset(asset);
                         break;
 
                     case "reward_center":
@@ -442,6 +438,27 @@ namespace Monetizr.SDK.Campaigns
             {
                 await SetDefaultTeaser();
             }
+        }
+
+        /// <summary>
+        /// An html asset is a zip with the page in index.html (the file type comes from the URL, which has to end in .zip).
+        /// Without the page the campaign is dropped: its mission used to leave the player on the loading screen
+        /// (FileNotFoundException when the VAST parameters are written into the page).
+        /// </summary>
+        internal async Task PreloadHtmlAsset (Asset asset)
+        {
+            asset.fpath = MonetizrUtils.ConvertCreativeToFname(asset.url);
+            asset.fname = "video";
+            asset.fext = MonetizrUtils.ConvertCreativeToExt("", asset.url);
+            asset.mainAssetName = "index.html";
+            await PreloadAssetToCache(asset, AssetsType.Html5PathString, true);
+
+            if (!isLoaded || !HasAsset(AssetsType.Html5PathString)) return;
+            if (File.Exists(GetAsset<string>(AssetsType.Html5PathString))) return;
+
+            loadingError = $"Asset {asset.type} has no index.html (not a zip with the page)";
+            MonetizrLogger.PrintWarning($"Campaign {id}: {loadingError}, and the campaign needs it.");
+            isLoaded = false;
         }
 
         internal async Task PreloadVideoPlayer (Asset asset = null)

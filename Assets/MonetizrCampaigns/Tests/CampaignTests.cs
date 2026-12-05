@@ -168,5 +168,61 @@ namespace Monetizr.Tests
             Assert.IsTrue(campaign.isLoaded);
             Assert.IsEmpty(campaign.loadingError);
         }
+
+        // An html asset is a zip with the page in index.html. One that isn't (seen with the LOCAL_TESTING html asset, whose
+        // URL had no ".zip", 05/12/2026) loaded fine, and its video mission then left the player on the loading screen with a
+        // FileNotFoundException. The files are created beforehand, so nothing is downloaded.
+        [Test]
+        public void HtmlAssetWithoutAPage_FailsTheCampaignAndSaysWhy ()
+        {
+            TestManager.CreateBareMonetizrInstance();
+            ServerCampaign campaign = TestUtils.CreateCampaign("test-html-" + System.Guid.NewGuid().ToString("N"));
+            string folder = CreateCampaignFile(campaign, "creative/video.html");
+
+            try
+            {
+                System.Threading.Tasks.Task load = campaign.PreloadHtmlAsset(new Asset { type = "html", url = "https://127.0.0.1:1/creative.html" });
+
+                Assert.AreEqual(System.Threading.Tasks.TaskStatus.RanToCompletion, load.Status, load.Exception?.ToString());
+                Assert.IsFalse(campaign.isLoaded);
+                StringAssert.Contains("index.html", campaign.loadingError);
+            }
+            finally
+            {
+                System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        [Test]
+        public void HtmlAssetWithAPage_KeepsTheCampaign ()
+        {
+            TestManager.CreateBareMonetizrInstance();
+            ServerCampaign campaign = TestUtils.CreateCampaign("test-html-" + System.Guid.NewGuid().ToString("N"));
+            string folder = CreateCampaignFile(campaign, "creative/index.html");
+
+            try
+            {
+                System.Threading.Tasks.Task load = campaign.PreloadHtmlAsset(new Asset { type = "html", url = "https://127.0.0.1:1/creative.zip" });
+
+                Assert.AreEqual(System.Threading.Tasks.TaskStatus.RanToCompletion, load.Status, load.Exception?.ToString());
+                Assert.IsTrue(campaign.isLoaded);
+                Assert.IsEmpty(campaign.loadingError);
+                Assert.AreEqual(folder + "/creative/index.html", campaign.GetAsset<string>(AssetsType.Html5PathString));
+            }
+            finally
+            {
+                System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        // Creates <persistentDataPath>/<campaign id>/<file> and returns the campaign's folder.
+        private static string CreateCampaignFile (ServerCampaign campaign, string file)
+        {
+            string folder = UnityEngine.Application.persistentDataPath + "/" + campaign.id;
+            string path = folder + "/" + file;
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+            System.IO.File.WriteAllText(path, "<html></html>");
+            return folder;
+        }
     }
 }
